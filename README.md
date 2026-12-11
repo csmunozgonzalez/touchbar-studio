@@ -1,10 +1,14 @@
 <div align="center">
-  <img src="docs/assets/app-icon.png" alt="TouchBar Studio Icon" width="112" height="112" />
+  <img src="docs/assets/social-preview.png" alt="TouchBar Studio — Native macOS Touch Bar Control Center" width="100%" />
 
-  <h1>TouchBar Studio</h1>
+  <br/>
+  <br/>
 
-  <p><strong>Centro de control y personalización nativa de la Touch Bar para macOS.</strong><br/>
-  <em>Native macOS Touch Bar customization studio — SwiftUI + AppKit, zero dependencies, 100% local.</em></p>
+  <p>
+    <strong>🇺🇸 English</strong>
+    ·
+    <a href="docs/README.es.md">🇪🇸 Español</a>
+  </p>
 
   <p>
     <a href="https://github.com/csmunozgonzalez/touchbar-studio/actions/workflows/build.yml">
@@ -12,6 +16,9 @@
     </a>
     <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest">
       <img src="https://img.shields.io/github/v/release/csmunozgonzalez/touchbar-studio?color=007AFF&label=Release" alt="Latest Release" />
+    </a>
+    <a href="https://github.com/csmunozgonzalez/touchbar-studio/stargazers">
+      <img src="https://img.shields.io/github/stars/csmunozgonzalez/touchbar-studio?style=flat&color=FFB340" alt="GitHub Stars" />
     </a>
     <a href="LICENSE">
       <img src="https://img.shields.io/badge/License-GPLv3-blue.svg" alt="License: GPL v3" />
@@ -21,52 +28,58 @@
   </p>
 
   <p>
-    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Descargar v1.0.0</strong></a>
+    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Download v1.0.0</strong></a>
     ·
-    <a href="#características">Características</a>
+    <a href="#features">Features</a>
     ·
-    <a href="#instalación">Instalación</a>
+    <a href="#installation">Installation</a>
     ·
-    <a href="#compilar-desde-el-código-fuente">Compilar</a>
+    <a href="#build-from-source">Build from Source</a>
     ·
-    <a href="docs/ARCHITECTURE.md">Arquitectura</a>
+    <a href="docs/ARCHITECTURE.md">Architecture</a>
   </p>
 </div>
 
 ---
 
-## Características
+**TouchBar Studio** turns the MacBook Pro Touch Bar into a fast, customizable, **100% native** control center and productivity hub — built purely with **SwiftUI + AppKit**, zero Electron, zero third-party dependencies, and zero telemetry.
 
-| Área | Qué incluye |
+## Why TouchBar Studio?
+
+Most MacBook Pro Touch Bars sit dimmed or stuck showing default function keys. TouchBar Studio brings them back to life with sculpted hardware-grade keycaps, pixel-exact layouts, real OLED dimming, 6 built-in mini-apps, and native window management — all configured visually from a clean macOS studio app with live preview.
+
+## Features
+
+| Area | Highlights |
 |---|---|
-| **Teclas esculpidas & Perfiles** | Anchos exactos (`34–180 px`), colores RGB libres, acabado especular superior, íconos reales de apps macOS o imágenes propias y cambio de perfil en 1 toque. |
-| **Barra derecha personalizable** | Reordena, oculta, redimensiona y personaliza **Micrófono (Verde/Rojo)**, **Volumen**, **Brillo triple**, **Batería**, **Reloj**, **Música**, **CPU %** o fija acciones permanentes (*Corregir, Captura, Bloquear, App fija, Script*). |
-| **Brillo triple ☀️** | Al tocar el sol en la Touch Bar eliges **Pantalla** (`DisplayServices`), **Barra OLED** (atenuación física real `15%–100%`) o **Teclado** (`KeyboardBrightnessClient`) con un solo deslizador amplio. |
-| **6 Mini-Apps integradas** | **Pomodoro Pro** (sonidos, pausa, auto-descanso y contador diario), **Cafeína ☕** (`caffeinate`), **Cronómetro**, **Clima en vivo**, **Mini Tareas táctiles** e **Historial del Portapapeles** con selector táctil de 4 ranuras. |
-| **Animación de reposo** | 5 estilos animados en Core Graphics (*Aurora Fluida*, *Olas de Neón*, *Partículas*, *Ecualizador*, *Reloj Zen*), 5 paletas, velocidad ajustable y despertar instantáneo. |
-| **Productividad nativa** | **Gestión de ventanas** (`AXUIElement`: *Izq, Der, Max, Centro, Pantalla completa*), **corrector ortográfico universal** ES/EN, **6 formatos de hora** y **texto deslizante (*Marquee*)** para Spotify y Apple Music. |
+| **Sculpted Keycaps & Profiles** | Custom pixel widths (`34–180 px`), full RGB tinting, subtle top specular rim lighting, *Light / OLED / Frosted* themes, real macOS app icons or custom images, and 1-tap profile switching. |
+| **Customizable Right Dock** | Reorder, toggle, resize, and color **Mic Mute (Green/Red)**, **Volume**, **3-in-1 Brightness**, **Battery**, **Clock**, **Now Playing**, **CPU %**, or pin permanent actions (*Autocorrect, Screenshot, Lock Screen, Pinned App, Shell Script*). |
+| **3-in-1 Brightness Controller ☀️** | Tap the sun icon to switch between **Display** (`DisplayServices`), **Touch Bar OLED** (real dimming from `15%–100%`), and **Keyboard Backlight** (`KeyboardBrightnessClient`) on one wide slider. |
+| **6 Built-in Mini-Apps** | **Pomodoro Pro** (sounds, pause, auto-break & daily session count), **Caffeine ☕** (`caffeinate`), **Stopwatch**, **Live Weather**, **Touch Mini To-Do**, and **Clipboard History** with a 4-slot Touch Bar picker. |
+| **Idle Animations** | 5 Core Graphics idle screensavers (*Fluid Aurora*, *Neon Waves*, *Particles*, *Equalizer*, *Zen Clock*) with 5 palettes, adjustable speed, and instant wake on touch or keypress. |
+| **Native Productivity** | **Window Snapping** (`AXUIElement`: *Left, Right, Maximize, Center, Full Screen*), **universal ES/EN spell-check autocorrect**, **6 clock formats**, and a smooth pixel-scrolling **Now Playing marquee** for Spotify & Apple Music. |
 
 ---
 
-## Requisitos
+## Requirements
 
-- MacBook Pro con **Touch Bar** (Apple Silicon o Intel)
-- **macOS 14.0** o superior
-- Para compilar: Xcode Command Line Tools (`xcode-select --install`)
-
----
-
-## Instalación
-
-1. Descarga el `.zip` más reciente en **[Releases](https://github.com/csmunozgonzalez/touchbar-studio/releases/latest)**.
-2. Descomprime y mueve **`TouchBar Studio.app`** a `/Applications`.
-3. La primera vez, haz clic derecho → **Abrir** (o autorízala en *Configuración del Sistema → Privacidad y seguridad*).
-4. *(Opcional, recomendado)* Para **Gestión de Ventanas**, **Corregir ortografía**, **Atajos** y pegado rápido del **Portapapeles**, activa **TouchBar Studio** en:
-   > *Configuración del Sistema → Privacidad y seguridad → Accesibilidad*
+- MacBook Pro with **Touch Bar** (Apple Silicon or Intel)
+- **macOS 14.0** or later
+- To build from source: Xcode Command Line Tools (`xcode-select --install`)
 
 ---
 
-## Compilar desde el código fuente
+## Installation
+
+1. Download the latest `.zip` from **[Releases](https://github.com/csmunozgonzalez/touchbar-studio/releases/latest)**.
+2. Unzip and move **`TouchBar Studio.app`** to `/Applications`.
+3. On first launch, right-click → **Open** (or allow it in *System Settings → Privacy & Security*).
+4. *(Optional, recommended)* For **Window Snapping**, **Autocorrect**, **Hotkeys**, and **Clipboard paste**, enable **TouchBar Studio** in:
+   > *System Settings → Privacy & Security → Accessibility*
+
+---
+
+## Build from Source
 
 ```bash
 git clone https://github.com/csmunozgonzalez/touchbar-studio.git
@@ -74,46 +87,48 @@ cd touchbar-studio
 make build
 ```
 
-También puedes usar directamente el script o abrir el paquete en Xcode:
+You can also package a release zip or open the Swift Package directly in Xcode:
 
 ```bash
-./scripts/build.sh --zip   # Compila, firma y empaqueta el .zip en dist/
-make run                   # Compila y abre dist/TouchBar Studio.app
-open Package.swift         # Abre el proyecto modular en Xcode
+./scripts/build.sh --zip   # Compile, sign, and package the release .zip into dist/
+make run                   # Build and launch dist/TouchBar Studio.app
+open Package.swift         # Open the modular Swift package in Xcode
 ```
 
 ---
 
-## Estructura del repositorio
+## Repository Layout
 
 ```text
 touchbar-studio/
-├── .github/                  # GitHub Actions CI (macOS) + plantillas de Issues y PRs
+├── .github/                  # GitHub Actions macOS CI + Issue & PR templates
 ├── Sources/TouchBarStudio/
-│   ├── App/                  # AppDelegate y entrada @main
-│   ├── Core/                 # Puentes macOS, Modelos, IconHelper, Autocorrect, WindowSnap
-│   ├── State/                # TouchBarStore y motor de las 6 Mini-Apps
-│   ├── TouchBar/             # Motor NSTouchBar, teclas esculpidas, Marquee y Reposo
-│   └── UI/                   # DesignSystem, vista previa en chasis y pestañas de estudio
-├── Resources/                # Info.plist y AppIcon.icns
-├── docs/                     # Documentación de arquitectura y recursos gráficos
-├── scripts/build.sh          # Script de compilación, firma y empaquetado
-├── Package.swift             # Manifiesto Swift Package Manager
-├── Makefile                  # Atajos make build / run / zip / clean
-├── CHANGELOG.md              # Historial de versiones
-├── CONTRIBUTING.md           # Guía de contribución
-├── SECURITY.md               # Transparencia de permisos y reporte de seguridad
+│   ├── App/                  # AppDelegate and @main entry point
+│   ├── Core/                 # macOS bridges, Models, IconHelper, Autocorrect, WindowSnap
+│   ├── State/                # TouchBarStore and 6 Mini-Apps engine
+│   ├── TouchBar/             # NSTouchBar controller, sculpted keycaps, Marquee & Idle views
+│   └── UI/                   # DesignSystem, aluminum preview deck, studio editor tabs
+├── Resources/                # Info.plist and AppIcon.icns
+├── docs/                     # Architecture docs, Spanish README, and visual assets
+├── scripts/build.sh          # Build, sign, and release packaging script
+├── Package.swift             # Swift Package Manager manifest
+├── Makefile                  # make build / run / zip / clean shortcuts
+├── CHANGELOG.md              # Release history
+├── CONTRIBUTING.md           # Contribution guidelines
+├── SECURITY.md               # Permissions transparency & security policy
 └── LICENSE                   # GNU General Public License v3.0
 ```
 
-Consulta [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) para detalles técnicos internos.
+See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for internal architecture and macOS framework details.
 
 ---
 
-## Contribuir y Licencia
+## Contributing & License
 
-Las contribuciones son bienvenidas — revisa [CONTRIBUTING.md](CONTRIBUTING.md) y el [Código de Conducta](CODE_OF_CONDUCT.md).
+Contributions, bug reports, and feature ideas are welcome — please read [CONTRIBUTING.md](CONTRIBUTING.md) and our [Code of Conduct](CODE_OF_CONDUCT.md).
 
-Distribuido bajo la licencia **GNU General Public License v3.0 (GPL-3.0)**. Ver [LICENSE](LICENSE).
+Licensed under the **GNU General Public License v3.0 (GPL-3.0)**. See [LICENSE](LICENSE) for full terms.
+
+If you find TouchBar Studio useful, consider giving it a ⭐ on GitHub!
 
 Copyright © 2026 Cristian Stiven Muñoz González ([@csmunozgonzalez](https://github.com/csmunozgonzalez)).
