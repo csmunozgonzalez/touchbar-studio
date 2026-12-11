@@ -1238,15 +1238,101 @@ enum WindowSnapHelper {
     }
 }
 
+// MARK: - Ultra-Premium Touch Bar Keycap Renderer (Micro-Gradient + Top Specular Rim)
+
+enum TouchBarKeycapRenderer {
+    static func drawKeycap(in rect: NSRect, ctx: CGContext, baseColor: NSColor, isPressed: Bool, isFlipped: Bool) {
+        let insetRect = rect.insetBy(dx: 0.5, dy: 0.5)
+        guard insetRect.width > 4 && insetRect.height > 4 else { return }
+        let radius: CGFloat = 6.5
+        let path = CGPath(roundedRect: insetRect, cornerWidth: radius, cornerHeight: radius, transform: nil)
+
+        let srgb = baseColor.usingColorSpace(.sRGB) ?? baseColor
+        let luma = 0.299 * srgb.redComponent + 0.587 * srgb.greenComponent + 0.114 * srgb.blueComponent
+        let isLight = luma > 0.55
+
+        let pressedBase: NSColor = isPressed
+            ? (srgb.blended(withFraction: isLight ? 0.14 : 0.22, of: isLight ? .black : .white) ?? srgb)
+            : srgb
+
+        let topColor = pressedBase.blended(withFraction: isLight ? 0.08 : 0.12, of: .white) ?? pressedBase
+        let bottomColor = pressedBase.blended(withFraction: isLight ? 0.06 : 0.14, of: .black) ?? pressedBase
+
+        let topY = isFlipped ? insetRect.minY : insetRect.maxY
+        let botY = isFlipped ? insetRect.maxY : insetRect.minY
+
+        ctx.saveGState()
+        ctx.addPath(path)
+        ctx.clip()
+
+        // 1. Subtle vertical micro-gradient for sculpted hardware keycap feel
+        if let grad = CGGradient(
+            colorsSpace: CGColorSpaceCreateDeviceRGB(),
+            colors: [topColor.cgColor, pressedBase.cgColor, bottomColor.cgColor] as CFArray,
+            locations: [0.0, 0.45, 1.0]
+        ) {
+            ctx.drawLinearGradient(
+                grad,
+                start: CGPoint(x: insetRect.midX, y: topY),
+                end: CGPoint(x: insetRect.midX, y: botY),
+                options: []
+            )
+        } else {
+            ctx.setFillColor(pressedBase.cgColor)
+            ctx.fill(insetRect)
+        }
+
+        // 2. Top edge specular sheen (light catching the beveled upper edge)
+        let sheenY = isFlipped ? insetRect.minY : (insetRect.maxY - 1.3)
+        let sheenRect = CGRect(x: insetRect.minX, y: sheenY, width: insetRect.width, height: 1.3)
+        ctx.setFillColor(NSColor.white.withAlphaComponent(isLight ? 0.52 : 0.22).cgColor)
+        ctx.fill(sheenRect)
+        ctx.restoreGState()
+
+        // 3. Hairline precision rim stroke
+        ctx.saveGState()
+        ctx.addPath(path)
+        let borderCol = isLight
+            ? NSColor.black.withAlphaComponent(0.11)
+            : NSColor.white.withAlphaComponent(0.14)
+        ctx.setStrokeColor(borderCol.cgColor)
+        ctx.setLineWidth(0.75)
+        ctx.strokePath()
+        ctx.restoreGState()
+    }
+}
+
+final class PremiumKeycapCell: NSButtonCell {
+    var keycapColor: NSColor = NSColor(white: 0.22, alpha: 1.0)
+
+    override func drawBezel(withFrame frame: NSRect, in controlView: NSView) {
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        TouchBarKeycapRenderer.drawKeycap(in: frame, ctx: ctx, baseColor: keycapColor, isPressed: isHighlighted, isFlipped: controlView.isFlipped)
+    }
+}
+
 // MARK: - Live Touch Bar Native Button
 
 final class ActionTouchButton: NSButton {
     var onTap: (() -> Void)?
     var widthConstraint: NSLayoutConstraint?
 
+    override var bezelColor: NSColor? {
+        didSet {
+            if let cell = self.cell as? PremiumKeycapCell, let c = bezelColor {
+                cell.keycapColor = c
+                needsDisplay = true
+            }
+        }
+    }
+
     init(item: StudioButtonItem, brightness: Double = 1.0, onTap: @escaping () -> Void) {
         self.onTap = onTap
         super.init(frame: .zero)
+        let customCell = PremiumKeycapCell()
+        customCell.bezelStyle = .rounded
+        customCell.isBordered = true
+        self.cell = customCell
         translatesAutoresizingMaskIntoConstraints = false
         bezelStyle = .rounded
         setButtonType(.momentaryPushIn)
@@ -1304,9 +1390,22 @@ final class RightActionButton: NSButton {
     var onTap: (() -> Void)?
     var widthConstraint: NSLayoutConstraint?
 
+    override var bezelColor: NSColor? {
+        didSet {
+            if let cell = self.cell as? PremiumKeycapCell, let c = bezelColor {
+                cell.keycapColor = c
+                needsDisplay = true
+            }
+        }
+    }
+
     init(width: CGFloat, onTap: @escaping () -> Void) {
         self.onTap = onTap
         super.init(frame: .zero)
+        let customCell = PremiumKeycapCell()
+        customCell.bezelStyle = .rounded
+        customCell.isBordered = true
+        self.cell = customCell
         translatesAutoresizingMaskIntoConstraints = false
         bezelStyle = .rounded
         setButtonType(.momentaryPushIn)
@@ -1461,12 +1560,8 @@ final class MarqueeMediaTouchView: NSView {
         let rect = bounds
         guard rect.width > 8 && rect.height > 4 else { return }
 
-        // Rounded Touch Bar pill background
-        let bg = isPressed ? bgColor.blended(withFraction: 0.25, of: .white) ?? bgColor : bgColor
-        let pillPath = CGPath(roundedRect: rect, cornerWidth: 6, cornerHeight: 6, transform: nil)
-        ctx.addPath(pillPath)
-        ctx.setFillColor(bg.cgColor)
-        ctx.fillPath()
+        // Sculpted Touch Bar keycap background matching all buttons
+        TouchBarKeycapRenderer.drawKeycap(in: rect, ctx: ctx, baseColor: bgColor, isPressed: isPressed, isFlipped: isFlipped)
 
         // Icon rendering helper
         let drawIcon: (CGPoint) -> Void = { pt in
@@ -4188,13 +4283,181 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
 
 // MARK: - SwiftUI Interface
 
+// MARK: - Apple-Grade Design System Components (Zero @State, Pure SwiftUI)
+
+struct PremiumPressStyle: ButtonStyle {
+    var scale: CGFloat = 0.96
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? scale : 1.0)
+            .opacity(configuration.isPressed ? 0.86 : 1.0)
+            .animation(.spring(response: 0.18, dampingFraction: 1.0), value: configuration.isPressed)
+    }
+}
+
+struct StudioCard<Content: View>: View {
+    var cornerRadius: CGFloat = 14
+    var padding: CGFloat = 12
+    var accentTint: Color? = nil
+    let content: Content
+
+    init(cornerRadius: CGFloat = 14, padding: CGFloat = 12, accentTint: Color? = nil, @ViewBuilder content: () -> Content) {
+        self.cornerRadius = cornerRadius
+        self.padding = padding
+        self.accentTint = accentTint
+        self.content = content()
+    }
+
+    var body: some View {
+        content
+            .padding(padding)
+            .background {
+                ZStack {
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .fill(.regularMaterial)
+                    if let tint = accentTint {
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .fill(
+                                LinearGradient(
+                                    colors: [tint.opacity(0.11), tint.opacity(0.02), Color.clear],
+                                    startPoint: .topLeading,
+                                    endPoint: .bottomTrailing
+                                )
+                            )
+                    }
+                }
+            }
+            .overlay(
+                RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                    .strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.28), Color.white.opacity(0.08), Color.black.opacity(0.08)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
+            )
+            .shadow(color: Color.black.opacity(0.07), radius: 10, x: 0, y: 4)
+    }
+}
+
+struct StudioSectionLabel: View {
+    let text: String
+    var symbol: String? = nil
+    var body: some View {
+        HStack(spacing: 5) {
+            if let s = symbol {
+                Image(systemName: s)
+                    .font(.system(size: 10.5, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            Text(text)
+                .font(.system(size: 11, weight: .semibold))
+                .tracking(0.2)
+                .foregroundStyle(.secondary)
+        }
+    }
+}
+
+struct StudioColorSwatchGrid: View {
+    let selectedColor: RGBAColor
+    let onSelect: (RGBAColor) -> Void
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 6), spacing: 7) {
+            ForEach(RGBAColor.presets, id: \.0) { name, rgb in
+                let isSel = abs(selectedColor.r - rgb.r) < 0.03 && abs(selectedColor.g - rgb.g) < 0.03 && abs(selectedColor.b - rgb.b) < 0.03
+                Button { onSelect(rgb) } label: {
+                    VStack(spacing: 3) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [rgb.swiftColor.opacity(0.95), rgb.swiftColor],
+                                        startPoint: .top,
+                                        endPoint: .bottom
+                                    )
+                                )
+                                .frame(height: 22)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .strokeBorder(
+                                            LinearGradient(
+                                                colors: [Color.white.opacity(0.45), Color.black.opacity(0.14)],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            ),
+                                            lineWidth: 0.8
+                                        )
+                                )
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                        .stroke(isSel ? Color.accentColor : Color.clear, lineWidth: 2)
+                                        .padding(-2)
+                                )
+                                .shadow(color: rgb.swiftColor.opacity(isSel ? 0.35 : 0.10), radius: isSel ? 4 : 2, y: 1)
+                            if isSel {
+                                Image(systemName: "checkmark")
+                                    .font(.system(size: 9.5, weight: .bold))
+                                    .foregroundStyle(rgb.prefersDarkText ? Color.black.opacity(0.8) : .white)
+                            }
+                        }
+                        Text(name)
+                            .font(.system(size: 9, weight: isSel ? .semibold : .regular))
+                            .lineLimit(1)
+                            .foregroundStyle(isSel ? .primary : .secondary)
+                    }
+                }
+                .buttonStyle(PremiumPressStyle(scale: 0.94))
+            }
+        }
+    }
+}
+
+struct StudioKeycapSurface: View {
+    let baseColor: Color
+    let isLightColor: Bool
+    let isSelected: Bool
+
+    var body: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(baseColor)
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .fill(
+                    LinearGradient(
+                        colors: [Color.white.opacity(isLightColor ? 0.24 : 0.16), Color.clear, Color.black.opacity(isLightColor ? 0.06 : 0.18)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                .strokeBorder(
+                    LinearGradient(
+                        colors: [Color.white.opacity(isLightColor ? 0.60 : 0.26), Color.black.opacity(0.14)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: 0.75
+                )
+            if isSelected {
+                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                    .stroke(Color.accentColor, lineWidth: 2)
+                    .shadow(color: Color.accentColor.opacity(0.65), radius: 4)
+            }
+        }
+    }
+}
+
 struct IconBadgeView: View {
     let item: StudioButtonItem
     let size: CGFloat
     var body: some View {
         if let data = item.customIconData, let img = NSImage(data: data) {
             Image(nsImage: img).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size * 0.22))
+                .frame(width: size, height: size).clipShape(RoundedRectangle(cornerRadius: size * 0.22, style: .continuous))
+                .shadow(color: Color.black.opacity(0.18), radius: 1.5, y: 0.5)
         } else {
             Image(systemName: item.sfSymbol).font(.system(size: size * 0.78, weight: .semibold))
                 .foregroundStyle(item.color.prefersDarkText ? Color.black.opacity(0.88) : Color.white)
@@ -4214,164 +4477,236 @@ struct LiveTouchBarPreviewBar: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 8) {
-                Label("Vista previa en vivo", systemImage: "rectangle.topthird.inset.filled")
-                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-
-                HStack(spacing: 4) {
-                    ForEach(store.profiles.indices, id: \.self) { idx in
-                        let prof = store.profiles[idx]
-                        let isAct = (store.activeProfileIndex == idx)
-                        let pillBg: Color = isAct
-                            ? (prof.effectiveUseCustomColor ? prof.effectiveColor.swiftColor : Color.accentColor)
-                            : Color.secondary.opacity(0.14)
-                        let pillFg: Color = isAct
-                            ? (prof.effectiveUseCustomColor ? (prof.effectiveColor.prefersDarkText ? .black : .white) : .white)
-                            : .primary
-                        Button {
-                            store.selectProfile(idx)
-                        } label: {
-                            HStack(spacing: 3) {
-                                if let data = prof.customIconData, let img = NSImage(data: data) {
-                                    Image(nsImage: img).resizable().aspectRatio(contentMode: .fit).frame(width: 11, height: 11).clipShape(RoundedRectangle(cornerRadius: 2.5))
-                                } else {
-                                    Image(systemName: prof.sfSymbol).font(.system(size: 9.5, weight: .semibold))
-                                }
-                                Text(prof.name)
-                                    .font(.system(size: 10.5, weight: isAct ? .bold : .medium))
-                            }
-                            .padding(.horizontal, 8).padding(.vertical, 2)
-                            .background(pillBg, in: Capsule())
-                            .foregroundStyle(pillFg)
-                        }
-                        .buttonStyle(.plain)
+        StudioCard(cornerRadius: 15, padding: 11) {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 8) {
+                    HStack(spacing: 5) {
+                        Circle()
+                            .fill(store.liveBarEnabled ? Color.green : Color.secondary.opacity(0.4))
+                            .frame(width: 7, height: 7)
+                            .shadow(color: store.liveBarEnabled ? Color.green.opacity(0.6) : .clear, radius: 3)
+                        Text(store.liveBarEnabled ? "Touch Bar en vivo" : "En pausa")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(.secondary)
                     }
-                    Button { store.addProfile() } label: {
-                        Image(systemName: "plus.circle").font(.caption)
-                    }.buttonStyle(.plain).help("Crear nuevo perfil")
-                }
 
-                Spacer()
-
-                Button {
-                    store.toggleIdlePreview()
-                } label: {
-                    Label(store.isPreviewingIdle ? "Salir reposo" : "Probar reposo", systemImage: store.isPreviewingIdle ? "stop.fill" : "sparkles")
-                        .font(.system(size: 10.5, weight: .semibold))
-                }
-                .buttonStyle(.bordered)
-                .tint(store.isPreviewingIdle ? .orange : .purple)
-                .controlSize(.mini)
-
-                Toggle("Activa", isOn: Binding(
-                    get: { store.liveBarEnabled },
-                    set: { store.liveBarEnabled = $0; store.syncLiveBar(forceRePresent: true) }
-                ))
-                .toggleStyle(.switch).controlSize(.small)
-            }
-
-            HStack(spacing: 6) {
-                Text("esc").font(.system(size: 10, weight: .medium)).foregroundStyle(.white.opacity(0.85))
-                    .frame(width: 34, height: 32).background(Color(white: 0.16), in: RoundedRectangle(cornerRadius: 6))
-
-                if store.isPreviewingIdle {
-                    IdleAnimationPreviewRepresentable(config: store.idleConfig, batteryText: "78%", clockFormat: store.clockFormat)
-                        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                } else {
+                    // Profile switcher pills
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 5) {
-                            if store.showProfileSwitcher && store.profiles.count > 1, let prof = store.activeProfile {
-                                let pCol = prof.resolvedPillColor(barTheme: store.barTheme)
+                            ForEach(store.profiles.indices, id: \.self) { idx in
+                                let prof = store.profiles[idx]
+                                let isAct = (store.activeProfileIndex == idx)
+                                let pillBg: Color = isAct
+                                    ? (prof.effectiveUseCustomColor ? prof.effectiveColor.swiftColor : Color.accentColor)
+                                    : Color.primary.opacity(0.06)
+                                let pillFg: Color = isAct
+                                    ? (prof.effectiveUseCustomColor ? (prof.effectiveColor.prefersDarkText ? .black : .white) : .white)
+                                    : .primary
                                 Button {
-                                    store.isEditingProfile = true
-                                    store.selectedTab = 0
+                                    store.selectProfile(idx)
                                 } label: {
-                                    HStack(spacing: prof.effectiveIconOnly ? 0 : 3) {
+                                    HStack(spacing: 4) {
                                         if let data = prof.customIconData, let img = NSImage(data: data) {
-                                            Image(nsImage: img).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                                                .frame(width: prof.effectiveIconOnly ? 16 : 14, height: prof.effectiveIconOnly ? 16 : 14)
-                                                .clipShape(RoundedRectangle(cornerRadius: 3))
+                                            Image(nsImage: img).resizable().aspectRatio(contentMode: .fit).frame(width: 12, height: 12).clipShape(RoundedRectangle(cornerRadius: 3))
                                         } else {
-                                            Image(systemName: prof.sfSymbol).font(.system(size: prof.effectiveIconOnly ? 12 : 10, weight: .semibold))
+                                            Image(systemName: prof.sfSymbol).font(.system(size: 9.5, weight: .semibold))
                                         }
-                                        if !prof.effectiveIconOnly {
-                                            Text(prof.name).font(.system(size: 10, weight: .semibold)).lineLimit(1)
-                                        }
+                                        Text(prof.name)
+                                            .font(.system(size: 11, weight: isAct ? .semibold : .medium))
                                     }
-                                    .foregroundStyle(pCol.prefersDarkText ? Color.black.opacity(0.88) : .white)
-                                    .frame(width: CGFloat(max(34, min(160, prof.effectiveWidth))), height: 26)
-                                    .background(pCol.swiftColor, in: RoundedRectangle(cornerRadius: 5))
-                                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(store.selectedTab == 0 && store.isEditingProfile ? Color.accentColor : Color.clear, lineWidth: 2))
+                                    .padding(.horizontal, 9).padding(.vertical, 3.5)
+                                    .background(pillBg, in: Capsule())
+                                    .foregroundStyle(pillFg)
+                                    .shadow(color: isAct ? pillBg.opacity(0.32) : .clear, radius: 4, y: 1)
                                 }
-                                .buttonStyle(.plain)
-                                .help("Clic para personalizar este perfil")
+                                .buttonStyle(PremiumPressStyle(scale: 0.95))
                             }
-
-                            ForEach(store.currentButtons.filter { $0.enabled }) { item in
-                                Button {
-                                    store.isEditingProfile = false
-                                    store.selectedID = item.id
-                                    store.selectedTab = 0
-                                } label: {
-                                    HStack(spacing: item.iconOnly ? 0 : 4) {
-                                        IconBadgeView(item: item, size: item.iconOnly ? 17 : 15)
-                                        if !item.iconOnly {
-                                            Text(item.title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
-                                        }
-                                    }
-                                    .foregroundStyle(item.color.prefersDarkText ? Color.black.opacity(0.88) : Color.white)
-                                    .frame(width: CGFloat(max(32, min(200, item.width))), height: 26)
-                                    .background(item.color.swiftColor, in: RoundedRectangle(cornerRadius: 5))
-                                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(store.selectedTab == 0 && !store.isEditingProfile && store.selectedID == item.id ? Color.accentColor : Color.clear, lineWidth: 2))
-                                }
-                                .buttonStyle(.plain)
+                            Button { store.addProfile() } label: {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 10, weight: .bold))
+                                    .foregroundStyle(.secondary)
+                                    .frame(width: 21, height: 21)
+                                    .background(Color.primary.opacity(0.06), in: Circle())
                             }
-
-                            Rectangle().fill(Color.secondary.opacity(0.28)).frame(width: 1, height: 18).padding(.horizontal, 2)
-
-                            ForEach(visibleRightWidgets) { w in
-                                Button {
-                                    store.selectedRightID = w.id
-                                    store.selectedTab = 1
-                                } label: {
-                                    rightWidgetPreviewPill(w)
-                                        .overlay(RoundedRectangle(cornerRadius: 5).stroke(store.selectedTab == 1 && store.selectedRightID == w.id ? Color.accentColor : Color.clear, lineWidth: 2))
-                                }
-                                .buttonStyle(.plain)
-                            }
+                            .buttonStyle(PremiumPressStyle())
+                            .help("Crear nuevo perfil")
                         }
-                        .padding(.horizontal, 4)
                     }
-                    .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32)
-                    .background(store.barTheme.stripSwiftColor, in: RoundedRectangle(cornerRadius: 6))
+
+                    Spacer(minLength: 4)
+
+                    Button {
+                        store.toggleIdlePreview()
+                    } label: {
+                        HStack(spacing: 4) {
+                            Image(systemName: store.isPreviewingIdle ? "stop.fill" : "sparkles")
+                                .font(.system(size: 10, weight: .semibold))
+                            Text(store.isPreviewingIdle ? "Salir reposo" : "Probar reposo")
+                                .font(.system(size: 10.5, weight: .semibold))
+                        }
+                        .padding(.horizontal, 9).padding(.vertical, 4)
+                        .background((store.isPreviewingIdle ? Color.orange : Color.purple).opacity(0.16), in: Capsule())
+                        .foregroundStyle(store.isPreviewingIdle ? Color.orange : Color.purple)
+                    }
+                    .buttonStyle(PremiumPressStyle())
+
+                    Toggle("Activa", isOn: Binding(
+                        get: { store.liveBarEnabled },
+                        set: { store.liveBarEnabled = $0; store.syncLiveBar(forceRePresent: true) }
+                    ))
+                    .toggleStyle(.switch).controlSize(.small)
+                    .font(.system(size: 11, weight: .medium))
                 }
 
-                RoundedRectangle(cornerRadius: 6).fill(Color(white: 0.12))
-                    .overlay(Circle().stroke(Color.white.opacity(0.18), lineWidth: 1).padding(7))
+                // Realistic Machined Dark-Aluminum MacBook Pro Touch Bar Hardware Deck
+                HStack(spacing: 7) {
+                    // Sculpted ESC key
+                    Text("esc")
+                        .font(.system(size: 9.5, weight: .medium, design: .rounded))
+                        .foregroundStyle(Color.white.opacity(0.84))
+                        .frame(width: 36, height: 32)
+                        .background(
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .fill(LinearGradient(colors: [Color(white: 0.21), Color(white: 0.14)], startPoint: .top, endPoint: .bottom))
+                                RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.6)
+                            }
+                        )
+
+                    if store.isPreviewingIdle {
+                        IdleAnimationPreviewRepresentable(config: store.idleConfig, batteryText: "78%", clockFormat: store.clockFormat)
+                            .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
+                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(Color.white.opacity(0.12), lineWidth: 0.7))
+                    } else {
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack(spacing: 5) {
+                                if store.showProfileSwitcher && store.profiles.count > 1, let prof = store.activeProfile {
+                                    let pCol = prof.resolvedPillColor(barTheme: store.barTheme)
+                                    let isSel = (store.selectedTab == 0 && store.isEditingProfile)
+                                    Button {
+                                        store.isEditingProfile = true
+                                        store.selectedTab = 0
+                                    } label: {
+                                        HStack(spacing: prof.effectiveIconOnly ? 0 : 4) {
+                                            if let data = prof.customIconData, let img = NSImage(data: data) {
+                                                Image(nsImage: img).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
+                                                    .frame(width: prof.effectiveIconOnly ? 16 : 14, height: prof.effectiveIconOnly ? 16 : 14)
+                                                    .clipShape(RoundedRectangle(cornerRadius: 3.5))
+                                            } else {
+                                                Image(systemName: prof.sfSymbol).font(.system(size: prof.effectiveIconOnly ? 12 : 10, weight: .semibold))
+                                            }
+                                            if !prof.effectiveIconOnly {
+                                                Text(prof.name).font(.system(size: 10.5, weight: .semibold)).lineLimit(1)
+                                            }
+                                        }
+                                        .foregroundStyle(pCol.prefersDarkText ? Color.black.opacity(0.88) : .white)
+                                        .frame(width: CGFloat(max(34, min(160, prof.effectiveWidth))), height: 27)
+                                        .background(StudioKeycapSurface(baseColor: pCol.swiftColor, isLightColor: pCol.prefersDarkText, isSelected: isSel))
+                                    }
+                                    .buttonStyle(PremiumPressStyle(scale: 0.95))
+                                    .help("Clic para personalizar este perfil")
+                                }
+
+                                ForEach(store.currentButtons.filter { $0.enabled }) { item in
+                                    let isSel = (store.selectedTab == 0 && !store.isEditingProfile && store.selectedID == item.id)
+                                    Button {
+                                        store.isEditingProfile = false
+                                        store.selectedID = item.id
+                                        store.selectedTab = 0
+                                    } label: {
+                                        HStack(spacing: item.iconOnly ? 0 : 4) {
+                                            IconBadgeView(item: item, size: item.iconOnly ? 17 : 15)
+                                            if !item.iconOnly {
+                                                Text(item.title).font(.system(size: 11, weight: .semibold)).lineLimit(1)
+                                            }
+                                        }
+                                        .foregroundStyle(item.color.prefersDarkText ? Color.black.opacity(0.88) : Color.white)
+                                        .frame(width: CGFloat(max(32, min(200, item.width))), height: 27)
+                                        .background(StudioKeycapSurface(baseColor: item.color.swiftColor, isLightColor: item.color.prefersDarkText, isSelected: isSel))
+                                    }
+                                    .buttonStyle(PremiumPressStyle(scale: 0.95))
+                                }
+
+                                Capsule()
+                                    .fill(store.barTheme.isLight ? Color.black.opacity(0.14) : Color.white.opacity(0.18))
+                                    .frame(width: 1.5, height: 16)
+                                    .padding(.horizontal, 2)
+
+                                ForEach(visibleRightWidgets) { w in
+                                    let isSel = (store.selectedTab == 1 && store.selectedRightID == w.id)
+                                    Button {
+                                        store.selectedRightID = w.id
+                                        store.selectedTab = 1
+                                    } label: {
+                                        rightWidgetPreviewPill(w, isSelected: isSel)
+                                    }
+                                    .buttonStyle(PremiumPressStyle(scale: 0.95))
+                                }
+                            }
+                            .padding(.horizontal, 5)
+                        }
+                        .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
+                        .background(
+                            ZStack {
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .fill(store.barTheme.stripSwiftColor)
+                                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                                    .strokeBorder(Color.white.opacity(store.barTheme.isLight ? 0.35 : 0.10), lineWidth: 0.7)
+                            }
+                        )
+                        .opacity(max(0.28, store.touchBarBrightness))
+                    }
+
+                    // Recessed Touch ID sensor ring
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 6, style: .continuous)
+                            .fill(LinearGradient(colors: [Color(white: 0.14), Color(white: 0.08)], startPoint: .top, endPoint: .bottom))
+                        Circle()
+                            .strokeBorder(
+                                LinearGradient(colors: [Color.white.opacity(0.32), Color.white.opacity(0.08)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                                lineWidth: 1.2
+                            )
+                            .padding(6.5)
+                    }
                     .frame(width: 32, height: 32)
+                }
+                .padding(.horizontal, 8).padding(.vertical, 7)
+                .background(
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .fill(LinearGradient(colors: [Color(white: 0.13), Color(white: 0.06)], startPoint: .top, endPoint: .bottom))
+                        RoundedRectangle(cornerRadius: 11, style: .continuous)
+                            .strokeBorder(
+                                LinearGradient(colors: [Color.white.opacity(0.22), Color.white.opacity(0.05)], startPoint: .top, endPoint: .bottom),
+                                lineWidth: 0.85
+                            )
+                    }
+                )
+                .shadow(color: Color.black.opacity(0.28), radius: 10, x: 0, y: 4)
             }
-            .padding(6)
-            .background(Color(white: 0.10), in: RoundedRectangle(cornerRadius: 10))
         }
-        .padding(10)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
+        .animation(.spring(response: 0.30, dampingFraction: 1.0), value: store.activeProfileIndex)
+        .animation(.spring(response: 0.30, dampingFraction: 1.0), value: store.isPreviewingIdle)
     }
 
     @ViewBuilder
-    private func rightWidgetPreviewPill(_ w: RightWidgetItem) -> some View {
+    private func rightWidgetPreviewPill(_ w: RightWidgetItem, isSelected: Bool) -> some View {
         let bg: Color = {
             if w.useCustomColor { return w.customColor.swiftColor }
             if w.kind == .mic { return Color(red: 0.24, green: 0.78, blue: 0.44) }
+            if w.kind == .caffeine && store.caffeineActive { return Color(red: 1.0, green: 0.70, blue: 0.24) }
             if w.kind == .close { return store.barTheme.isLight ? Color(red: 0.86, green: 0.87, blue: 0.90) : Color(white: 0.25) }
-            return store.barTheme.isLight ? Color.white.opacity(0.90) : Color(white: 0.20)
+            return store.barTheme.isLight ? Color.white.opacity(0.92) : Color(white: 0.22)
         }()
-        let fg: Color = {
-            if w.useCustomColor { return w.customColor.prefersDarkText ? Color.black.opacity(0.88) : .white }
-            if w.kind == .mic { return .white }
-            return store.barTheme.isLight ? .black : .white
+        let isLightBg: Bool = {
+            if w.useCustomColor { return w.customColor.prefersDarkText }
+            if w.kind == .mic { return false }
+            if w.kind == .caffeine && store.caffeineActive { return true }
+            return store.barTheme.isLight
         }()
+        let fg: Color = isLightBg ? Color.black.opacity(0.88) : .white
         let previewText: String? = {
             switch w.kind {
             case .media: return w.iconOnly ? nil : "Música"
@@ -4392,19 +4727,19 @@ struct LiveTouchBarPreviewBar: View {
         HStack(spacing: 3) {
             if let data = w.customIconData, let img = NSImage(data: data) {
                 Image(nsImage: img).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
-                    .frame(width: 15, height: 15).clipShape(RoundedRectangle(cornerRadius: 3))
+                    .frame(width: 15, height: 15).clipShape(RoundedRectangle(cornerRadius: 3.5))
             } else if !((w.kind == .clock || w.kind == .weather) && w.iconOnly) {
                 let sym = (w.kind == .weather && w.customSFSymbol.isEmpty) ? store.weatherSymbol : w.effectiveSymbol
                 Image(systemName: sym).font(.system(size: 10.5, weight: .semibold))
             }
             if let t = previewText {
-                Text(t).font(.system(size: 10, weight: .semibold, design: (w.kind == .clock || w.kind == .battery || w.kind == .cpu || w.kind == .pomodoro) ? .monospaced : .default))
+                Text(t).font(.system(size: 10, weight: .semibold, design: (w.kind == .clock || w.kind == .battery || w.kind == .cpu || w.kind == .pomodoro || w.kind == .stopwatch) ? .monospaced : .default))
                     .lineLimit(1)
             }
         }
         .foregroundStyle(fg)
-        .frame(width: CGFloat(max(30, min(160, w.width))), height: 26)
-        .background(bg, in: RoundedRectangle(cornerRadius: 5))
+        .frame(width: CGFloat(max(30, min(160, w.width))), height: 27)
+        .background(StudioKeycapSurface(baseColor: bg, isLightColor: isLightBg, isSelected: isSelected))
     }
 }
 
@@ -4419,71 +4754,202 @@ struct ContentView: View {
         }
     }
 
+    private let navTabs: [(Int, String, String)] = [
+        (0, "Botones", "rectangle.compress.vertical"),
+        (1, "Derecha", "sidebar.right"),
+        (2, "Mini-Apps", "square.grid.2x2.fill"),
+        (3, "Sistema", "sparkles")
+    ]
+
     var body: some View {
-        VStack(spacing: 10) {
-            HStack(spacing: 10) {
-                Image(systemName: "slider.horizontal.below.rectangle")
-                    .font(.system(size: 18, weight: .semibold)).foregroundStyle(.white)
-                    .frame(width: 32, height: 32)
-                    .background(LinearGradient(colors: [.cyan, .blue, .indigo], startPoint: .topLeading, endPoint: .bottomTrailing), in: RoundedRectangle(cornerRadius: 8))
+        ZStack {
+            // Subtle atmospheric studio canvas
+            LinearGradient(
+                colors: [
+                    Color(nsColor: .windowBackgroundColor),
+                    Color.accentColor.opacity(0.035),
+                    Color(nsColor: .windowBackgroundColor)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+            .ignoresSafeArea()
 
-                VStack(alignment: .leading, spacing: 1) {
-                    Text("TouchBar Studio").font(.headline)
-                    Text("Perfiles · Barra derecha personalizable · Animación de reposo · Modo Claro").font(.caption2).foregroundStyle(.secondary)
+            VStack(spacing: 11) {
+                // Integrated Glass Titlebar Chrome (respecting macOS traffic lights)
+                HStack(spacing: 12) {
+                    Spacer().frame(width: 62)
+
+                    // Brand Mark
+                    HStack(spacing: 9) {
+                        ZStack {
+                            RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                .fill(
+                                    LinearGradient(
+                                        colors: [Color(red: 0.22, green: 0.72, blue: 1.0), Color(red: 0.24, green: 0.42, blue: 0.98)],
+                                        startPoint: .topLeading,
+                                        endPoint: .bottomTrailing
+                                    )
+                                )
+                                .frame(width: 30, height: 30)
+                                .overlay(
+                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
+                                        .strokeBorder(Color.white.opacity(0.35), lineWidth: 0.75)
+                                )
+                                .shadow(color: Color.blue.opacity(0.30), radius: 5, y: 2)
+                            Image(systemName: "slider.horizontal.below.rectangle")
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.white)
+                        }
+
+                        VStack(alignment: .leading, spacing: 0) {
+                            HStack(spacing: 5) {
+                                Text("TouchBar Studio")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .tracking(-0.3)
+                                Text("v1.0")
+                                    .font(.system(size: 9, weight: .bold, design: .monospaced))
+                                    .padding(.horizontal, 5).padding(.vertical, 1.5)
+                                    .background(Color.accentColor.opacity(0.14), in: Capsule())
+                                    .foregroundStyle(Color.accentColor)
+                            }
+                            Text("Control nativo de tu Touch Bar")
+                                .font(.system(size: 10, weight: .medium))
+                                .foregroundStyle(.secondary)
+                        }
+                    }
+
+                    Spacer()
+
+                    // Custom Animated Glass Segmented Navigation
+                    HStack(spacing: 3) {
+                        ForEach(navTabs, id: \.0) { tag, title, sym in
+                            let isSel = (store.selectedTab == tag)
+                            Button {
+                                store.selectedTab = tag
+                            } label: {
+                                HStack(spacing: 5) {
+                                    Image(systemName: sym).font(.system(size: 11, weight: .semibold))
+                                    Text(title).font(.system(size: 11.5, weight: isSel ? .semibold : .medium))
+                                }
+                                .padding(.horizontal, 11).padding(.vertical, 6)
+                                .background {
+                                    if isSel {
+                                        Capsule()
+                                            .fill(Color.accentColor)
+                                            .shadow(color: Color.accentColor.opacity(0.32), radius: 5, y: 1.5)
+                                    }
+                                }
+                                .foregroundStyle(isSel ? Color.white : Color.primary.opacity(0.78))
+                                .contentShape(Capsule())
+                            }
+                            .buttonStyle(PremiumPressStyle(scale: 0.96))
+                        }
+                    }
+                    .padding(3)
+                    .background(.regularMaterial, in: Capsule())
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.7))
+                    .animation(.spring(response: 0.28, dampingFraction: 1.0), value: store.selectedTab)
+
+                    Spacer()
+
+                    // Compact Appearance Cycle Button
+                    Button {
+                        let all = AppAppearanceMode.allCases
+                        if let i = all.firstIndex(of: store.appAppearance) {
+                            store.appAppearance = all[(i + 1) % all.count]
+                            store.saveConfigImmediate()
+                        }
+                    } label: {
+                        let icon = store.appAppearance == .light ? "sun.max.fill" : (store.appAppearance == .dark ? "moon.fill" : "circle.lefthalf.filled")
+                        Image(systemName: icon)
+                            .font(.system(size: 12, weight: .semibold))
+                            .frame(width: 28, height: 28)
+                            .background(.regularMaterial, in: Circle())
+                            .overlay(Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.7))
+                    }
+                    .buttonStyle(PremiumPressStyle())
+                    .help("Apariencia de la ventana: \(store.appAppearance.rawValue)")
+
+                    // Prominent Refresh Pill
+                    Button {
+                        store.isPreviewingIdle = false
+                        store.liveBarEnabled = true
+                        store.saveConfigImmediate()
+                        store.syncLiveBar(forceRePresent: true)
+                        let fmt = DateFormatter(); fmt.dateFormat = "HH:mm:ss"
+                        store.statusMessage = "Barra reactivada y refrescada (\(fmt.string(from: Date())))"
+                    } label: {
+                        HStack(spacing: 5) {
+                            Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .bold))
+                            Text("Refrescar").font(.system(size: 11.5, weight: .semibold))
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 6)
+                        .foregroundStyle(.white)
+                        .background(
+                            LinearGradient(colors: [Color.accentColor, Color.accentColor.opacity(0.82)], startPoint: .top, endPoint: .bottom),
+                            in: Capsule()
+                        )
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.7))
+                        .shadow(color: Color.accentColor.opacity(0.28), radius: 5, y: 2)
+                    }
+                    .buttonStyle(PremiumPressStyle())
                 }
+                .padding(.top, 2)
 
-                Spacer()
+                LiveTouchBarPreviewBar(store: store)
 
-                Picker("", selection: Binding(
-                    get: { store.appAppearance },
-                    set: { store.appAppearance = $0; store.saveConfigImmediate() }
-                )) {
-                    ForEach(AppAppearanceMode.allCases) { m in Text(m.rawValue).tag(m) }
+                // Active Studio Workspace
+                Group {
+                    switch store.selectedTab {
+                    case 0: ButtonsEditorView(store: store)
+                    case 1: RightDockEditorView(store: store)
+                    case 2: MiniAppsView(store: store)
+                    default: IdleAndSystemView(store: store)
+                    }
                 }
-                .pickerStyle(.segmented).labelsHidden().frame(width: 170)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .animation(.spring(response: 0.28, dampingFraction: 1.0), value: store.selectedTab)
 
-                Button {
-                    store.isPreviewingIdle = false
-                    store.liveBarEnabled = true
-                    store.saveConfigImmediate()
-                    store.syncLiveBar(forceRePresent: true)
-                    let fmt = DateFormatter(); fmt.dateFormat = "HH:mm:ss"
-                    store.statusMessage = "Barra reactivada y refrescada (\(fmt.string(from: Date())))"
-                } label: {
-                    Label("Refrescar barra", systemImage: "arrow.clockwise").font(.system(size: 12, weight: .semibold))
+                // Minimalist Glass Status Footer
+                HStack(spacing: 8) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .font(.system(size: 11))
+                    Text(store.statusMessage)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                    Spacer()
+                    if store.accessibilityGranted {
+                        HStack(spacing: 4) {
+                            Image(systemName: "checkmark.shield.fill").font(.system(size: 10))
+                            Text("Accesibilidad activa").font(.system(size: 10.5, weight: .semibold))
+                        }
+                        .foregroundStyle(.green)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .background(Color.green.opacity(0.12), in: Capsule())
+                    } else {
+                        Button { store.openAccessibilitySettings() } label: {
+                            HStack(spacing: 4) {
+                                Image(systemName: "hand.raised.fill").font(.system(size: 10))
+                                Text("Activar Accesibilidad").font(.system(size: 10.5, weight: .semibold))
+                            }
+                            .foregroundStyle(.orange)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .background(Color.orange.opacity(0.14), in: Capsule())
+                        }
+                        .buttonStyle(PremiumPressStyle())
+                    }
                 }
-                .buttonStyle(.borderedProminent)
+                .padding(.horizontal, 10).padding(.vertical, 5)
+                .background(.ultraThinMaterial, in: Capsule())
+                .overlay(Capsule().strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.6))
             }
-
-            LiveTouchBarPreviewBar(store: store)
-
-            TabView(selection: $store.selectedTab) {
-                ButtonsEditorView(store: store)
-                    .tabItem { Label("Botones y Perfiles", systemImage: "rectangle.compress.vertical") }
-                    .tag(0)
-
-                RightDockEditorView(store: store)
-                    .tabItem { Label("Barra Derecha (Fijos)", systemImage: "sidebar.right") }
-                    .tag(1)
-
-                MiniAppsView(store: store)
-                    .tabItem { Label("Mini-Apps", systemImage: "square.grid.2x2.fill") }
-                    .tag(2)
-
-                IdleAndSystemView(store: store)
-                    .tabItem { Label("Reposo, Tema y Sistema", systemImage: "sparkles") }
-                    .tag(3)
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-
-            HStack {
-                Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.caption)
-                Text(store.statusMessage).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
-                Spacer()
-                Text("Toca cualquier botón en la vista previa para editarlo").font(.caption2).foregroundStyle(.secondary)
-            }
+            .padding(.horizontal, 14)
+            .padding(.top, 8)
+            .padding(.bottom, 10)
         }
-        .padding(12)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .preferredColorScheme(preferredScheme)
     }
@@ -4674,31 +5140,24 @@ struct ButtonsEditorView: View {
                         }
                         .padding(9).background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
 
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 7) {
                             HStack {
-                                Text("Color").font(.caption.weight(.semibold))
+                                StudioSectionLabel(text: "COLOR DE LA TECLA", symbol: "paintpalette.fill")
                                 Spacer()
                                 ColorPicker("Libre:", selection: Binding(
                                     get: { binding.color.wrappedValue.swiftColor },
                                     set: { binding.color.wrappedValue = RGBAColor.fromSwiftColor($0); store.syncLiveBar() }
                                 ), supportsOpacity: false).controlSize(.small)
                             }
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
-                                ForEach(RGBAColor.presets, id: \.0) { name, rgb in
-                                    Button { binding.color.wrappedValue = rgb; store.syncLiveBar() } label: {
-                                        VStack(spacing: 2) {
-                                            RoundedRectangle(cornerRadius: 5).fill(rgb.swiftColor).frame(height: 19)
-                                                .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.primary.opacity(0.18), lineWidth: 1))
-                                            Text(name).font(.system(size: 9)).lineLimit(1).foregroundStyle(.secondary)
-                                        }
-                                    }.buttonStyle(.plain)
-                                }
+                            StudioColorSwatchGrid(selectedColor: binding.color.wrappedValue) { rgb in
+                                binding.color.wrappedValue = rgb
+                                store.syncLiveBar()
                             }
                         }
 
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 7) {
                             HStack(spacing: 6) {
-                                Text("Ícono").font(.caption.weight(.semibold))
+                                StudioSectionLabel(text: "ÍCONO", symbol: "sparkles")
                                 Spacer()
                                 Button("App…") { store.pickAppIconOnly(for: binding.wrappedValue.id) }.buttonStyle(.bordered).controlSize(.small)
                                 Button("Imagen…") { store.pickCustomImageIcon(for: binding.wrappedValue.id) }.buttonStyle(.bordered).controlSize(.small)
@@ -4706,23 +5165,34 @@ struct ButtonsEditorView: View {
                                     Button("Símbolo") { binding.customIconBase64.wrappedValue = nil; store.syncLiveBar() }.buttonStyle(.bordered).controlSize(.small)
                                 }
                             }
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 8), spacing: 5) {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8), spacing: 6) {
                                 ForEach(IconHelper.sfChoices, id: \.0) { sym, label in
                                     let isSel = (binding.customIconBase64.wrappedValue == nil && binding.sfSymbol.wrappedValue == sym)
                                     Button {
                                         binding.customIconBase64.wrappedValue = nil; binding.sfSymbol.wrappedValue = sym; store.syncLiveBar()
                                     } label: {
-                                        Image(systemName: sym).font(.system(size: 13)).frame(maxWidth: .infinity, minHeight: 24)
-                                            .background(isSel ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
-                                    }.buttonStyle(.plain).help(label)
+                                        Image(systemName: sym)
+                                            .font(.system(size: 13.5, weight: isSel ? .semibold : .regular))
+                                            .foregroundStyle(isSel ? Color.accentColor : Color.primary)
+                                            .frame(maxWidth: .infinity, minHeight: 28)
+                                            .background(isSel ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(isSel ? Color.accentColor : Color.clear, lineWidth: 1.5))
+                                    }
+                                    .buttonStyle(PremiumPressStyle(scale: 0.93))
+                                    .help(label)
                                 }
                             }
                         }
                     }
-                    .padding(11)
+                    .padding(13)
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.26), Color.black.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
+                )
+                .shadow(color: Color.black.opacity(0.06), radius: 8, y: 3)
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "plus.circle").font(.title).foregroundStyle(.secondary)
@@ -4813,23 +5283,16 @@ struct ProfileInspectorView: View {
                         }
                     }
                     if profile.effectiveUseCustomColor {
-                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
-                            ForEach(RGBAColor.presets, id: \.0) { name, rgb in
-                                Button { profile.color = rgb; store.syncLiveBar() } label: {
-                                    VStack(spacing: 2) {
-                                        RoundedRectangle(cornerRadius: 5).fill(rgb.swiftColor).frame(height: 19)
-                                            .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.primary.opacity(0.18), lineWidth: 1))
-                                        Text(name).font(.system(size: 9)).lineLimit(1).foregroundStyle(.secondary)
-                                    }
-                                }.buttonStyle(.plain)
-                            }
+                        StudioColorSwatchGrid(selectedColor: profile.effectiveColor) { rgb in
+                            profile.color = rgb
+                            store.syncLiveBar()
                         }
                     }
                 }
 
-                VStack(alignment: .leading, spacing: 6) {
+                VStack(alignment: .leading, spacing: 7) {
                     HStack(spacing: 6) {
-                        Text("Ícono del perfil").font(.caption.weight(.semibold))
+                        StudioSectionLabel(text: "ÍCONO DEL PERFIL", symbol: "sparkles")
                         Spacer()
                         Button("App…") { store.pickProfileAppIcon() }.buttonStyle(.bordered).controlSize(.small)
                         Button("Imagen…") { store.pickProfileImageIcon() }.buttonStyle(.bordered).controlSize(.small)
@@ -4837,7 +5300,7 @@ struct ProfileInspectorView: View {
                             Button("Símbolo") { profile.customIconBase64 = nil; store.syncLiveBar() }.buttonStyle(.bordered).controlSize(.small)
                         }
                     }
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 8), spacing: 5) {
+                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8), spacing: 6) {
                         ForEach(profileSymbols, id: \.0) { sym, label in
                             let isSel = (profile.customIconBase64 == nil && profile.sfSymbol == sym)
                             Button {
@@ -4845,9 +5308,15 @@ struct ProfileInspectorView: View {
                                 profile.sfSymbol = sym
                                 store.syncLiveBar()
                             } label: {
-                                Image(systemName: sym).font(.system(size: 13)).frame(maxWidth: .infinity, minHeight: 24)
-                                    .background(isSel ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
-                            }.buttonStyle(.plain).help(label)
+                                Image(systemName: sym)
+                                    .font(.system(size: 13.5, weight: isSel ? .semibold : .regular))
+                                    .foregroundStyle(isSel ? Color.accentColor : Color.primary)
+                                    .frame(maxWidth: .infinity, minHeight: 28)
+                                    .background(isSel ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(isSel ? Color.accentColor : Color.clear, lineWidth: 1.5))
+                            }
+                            .buttonStyle(PremiumPressStyle(scale: 0.93))
+                            .help(label)
                         }
                     }
                 }
@@ -4869,10 +5338,15 @@ struct ProfileInspectorView: View {
                 }
                 .padding(.top, 2)
             }
-            .padding(11)
-        }
-        .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                .padding(13)
+            }
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
+            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 14, style: .continuous)
+                    .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.26), Color.black.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
+            )
+            .shadow(color: Color.black.opacity(0.06), radius: 8, y: 3)
     }
 }
 
@@ -5177,23 +5651,16 @@ struct RightDockEditorView: View {
                                 }
                             }
                             if binding.useCustomColor.wrappedValue {
-                                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 6), spacing: 6) {
-                                    ForEach(RGBAColor.presets, id: \.0) { name, rgb in
-                                        Button { binding.customColor.wrappedValue = rgb; store.syncLiveBar() } label: {
-                                            VStack(spacing: 2) {
-                                                RoundedRectangle(cornerRadius: 5).fill(rgb.swiftColor).frame(height: 19)
-                                                    .overlay(RoundedRectangle(cornerRadius: 5).stroke(Color.primary.opacity(0.18), lineWidth: 1))
-                                                Text(name).font(.system(size: 9)).lineLimit(1).foregroundStyle(.secondary)
-                                            }
-                                        }.buttonStyle(.plain)
-                                    }
+                                StudioColorSwatchGrid(selectedColor: binding.customColor.wrappedValue) { rgb in
+                                    binding.customColor.wrappedValue = rgb
+                                    store.syncLiveBar()
                                 }
                             }
                         }
 
-                        VStack(alignment: .leading, spacing: 6) {
+                        VStack(alignment: .leading, spacing: 7) {
                             HStack(spacing: 6) {
-                                Text("Ícono personalizado").font(.caption.weight(.semibold))
+                                StudioSectionLabel(text: "ÍCONO PERSONALIZADO", symbol: "sparkles")
                                 Spacer()
                                 if binding.wrappedValue.kind == .pinnedApp || binding.wrappedValue.kind == .pinnedScript {
                                     Button("Imagen…") { store.pickImageIconForRightWidget(id: binding.wrappedValue.id) }.buttonStyle(.bordered).controlSize(.small)
@@ -5212,7 +5679,7 @@ struct RightDockEditorView: View {
                                 ("textformat.abc.dottedunderline", "Corregir"), ("camera.fill", "Captura"), ("lock.fill", "Bloquear"), ("xmark", "Cerrar"),
                                 ("sparkles", "Brillo IA"), ("bolt.fill", "Rápido"), ("gearshape", "Ajustes"), ("star.fill", "Favorito")
                             ]
-                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 5), count: 8), spacing: 5) {
+                            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8), spacing: 6) {
                                 ForEach(rightSymbols, id: \.0) { sym, label in
                                     let isSel = (binding.customIconBase64.wrappedValue == nil && binding.wrappedValue.effectiveSymbol == sym)
                                     Button {
@@ -5220,17 +5687,28 @@ struct RightDockEditorView: View {
                                         binding.customSFSymbol.wrappedValue = sym
                                         store.syncLiveBar()
                                     } label: {
-                                        Image(systemName: sym).font(.system(size: 13)).frame(maxWidth: .infinity, minHeight: 24)
-                                            .background(isSel ? Color.accentColor.opacity(0.22) : Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
-                                    }.buttonStyle(.plain).help(label)
+                                        Image(systemName: sym)
+                                            .font(.system(size: 13.5, weight: isSel ? .semibold : .regular))
+                                            .foregroundStyle(isSel ? Color.accentColor : Color.primary)
+                                            .frame(maxWidth: .infinity, minHeight: 28)
+                                            .background(isSel ? Color.accentColor.opacity(0.18) : Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                                            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(isSel ? Color.accentColor : Color.clear, lineWidth: 1.5))
+                                    }
+                                    .buttonStyle(PremiumPressStyle(scale: 0.93))
+                                    .help(label)
                                 }
                             }
                         }
                     }
-                    .padding(11)
+                    .padding(13)
                 }
                 .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity)
-                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .overlay(
+                    RoundedRectangle(cornerRadius: 14, style: .continuous)
+                        .strokeBorder(LinearGradient(colors: [Color.white.opacity(0.26), Color.black.opacity(0.08)], startPoint: .top, endPoint: .bottom), lineWidth: 0.75)
+                )
+                .shadow(color: Color.black.opacity(0.06), radius: 8, y: 3)
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "sidebar.right").font(.title).foregroundStyle(.secondary)
@@ -5484,23 +5962,35 @@ struct MiniAppsView: View {
         kind: RightWidgetKind,
         @ViewBuilder content: () -> Content
     ) -> some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Image(systemName: symbol).font(.system(size: 13, weight: .semibold)).foregroundStyle(tint)
-                Text(title).font(.subheadline.weight(.semibold))
-                Spacer()
-                Toggle("En Touch Bar", isOn: Binding(
-                    get: { store.isRightWidgetEnabled(kind) },
-                    set: { store.setRightWidgetEnabled(kind, $0) }
-                ))
-                .toggleStyle(.switch).controlSize(.mini).font(.caption2)
+        let onBar = store.isRightWidgetEnabled(kind)
+        StudioCard(cornerRadius: 14, padding: 13, accentTint: onBar ? tint : nil) {
+            VStack(alignment: .leading, spacing: 9) {
+                HStack(spacing: 8) {
+                    ZStack {
+                        RoundedRectangle(cornerRadius: 8, style: .continuous)
+                            .fill(tint.opacity(onBar ? 0.20 : 0.10))
+                            .frame(width: 26, height: 26)
+                        Image(systemName: symbol)
+                            .font(.system(size: 12.5, weight: .semibold))
+                            .foregroundStyle(tint)
+                    }
+                    Text(title)
+                        .font(.system(size: 13, weight: .semibold))
+                        .tracking(-0.15)
+                    Spacer()
+                    Toggle("Touch Bar", isOn: Binding(
+                        get: { store.isRightWidgetEnabled(kind) },
+                        set: { store.setRightWidgetEnabled(kind, $0) }
+                    ))
+                    .toggleStyle(.switch).controlSize(.mini)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(.secondary)
+                }
+                Divider().opacity(0.5)
+                content()
             }
-            Divider()
-            content()
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }
-        .padding(11)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
     }
 }
 
@@ -5516,197 +6006,230 @@ struct IdleAndSystemView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
                 // Idle Animation Studio Card
-                VStack(alignment: .leading, spacing: 9) {
-                    HStack {
-                        Label("Animación de reposo en Touch Bar", systemImage: "sparkles")
-                            .font(.subheadline.weight(.semibold))
-                        Spacer()
-                        Toggle("Activar", isOn: Binding(
-                            get: { store.idleConfig.enabled },
-                            set: { store.idleConfig.enabled = $0; store.syncLiveBar() }
-                        )).toggleStyle(.switch).controlSize(.small)
-
-                        Button {
-                            store.toggleIdlePreview()
-                        } label: {
-                            Label(store.isPreviewingIdle ? "Detener en Touch Bar" : "Probar en Touch Bar", systemImage: store.isPreviewingIdle ? "stop.circle.fill" : "play.circle.fill")
-                                .font(.caption.weight(.semibold))
-                        }
-                        .buttonStyle(.borderedProminent)
-                        .tint(store.isPreviewingIdle ? .orange : .purple)
-                        .controlSize(.small)
-                    }
-
-                    // Real-time animated strip preview matching physical Touch Bar
-                    IdleAnimationPreviewRepresentable(config: store.idleConfig, batteryText: "78%", clockFormat: store.clockFormat)
-                        .frame(maxWidth: .infinity, minHeight: 32, maxHeight: 32)
-                        .clipShape(RoundedRectangle(cornerRadius: 6))
-                        .padding(5)
-                        .background(Color(white: 0.10), in: RoundedRectangle(cornerRadius: 9))
-
-                    HStack(spacing: 6) {
-                        Text("Estilo:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        ForEach(IdleAnimationStyle.allCases) { st in
-                            Button {
-                                store.idleConfig.style = st
-                                store.syncLiveBar()
-                            } label: {
-                                Label(st.rawValue, systemImage: st.sfSymbol)
-                                    .font(.system(size: 11, weight: store.idleConfig.style == st ? .bold : .medium))
-                                    .padding(.horizontal, 8).padding(.vertical, 4)
-                                    .background(store.idleConfig.style == st ? Color.accentColor : Color.secondary.opacity(0.14), in: Capsule())
-                                    .foregroundStyle(store.idleConfig.style == st ? .white : .primary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-
-                    HStack(spacing: 12) {
-                        HStack(spacing: 6) {
-                            Text("Paleta:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                            Picker("", selection: Binding(
-                                get: { store.idleConfig.palette },
-                                set: { store.idleConfig.palette = $0; store.syncLiveBar() }
-                            )) {
-                                ForEach(IdleColorPalette.allCases) { p in Text(p.rawValue).tag(p) }
-                            }.labelsHidden().frame(width: 125)
-                        }
-
-                        HStack(spacing: 6) {
-                            Text("Activar tras:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                            Picker("", selection: Binding(
-                                get: { store.idleConfig.timeoutSeconds },
-                                set: { store.idleConfig.timeoutSeconds = $0; store.syncLiveBar() }
-                            )) {
-                                ForEach(timeoutChoices, id: \.0) { sec, lbl in Text(lbl).tag(sec) }
-                            }.labelsHidden().frame(width: 92)
-                        }
-
-                        HStack(spacing: 5) {
-                            Text("Velocidad:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                            Slider(value: Binding(
-                                get: { store.idleConfig.speed },
-                                set: { store.idleConfig.speed = $0; store.syncLiveBar() }
-                            ), in: 0.4...2.0, step: 0.1)
-                            .frame(width: 95)
-                        }
-
-                        Spacer()
-
-                        Toggle("Reloj", isOn: Binding(
-                            get: { store.idleConfig.showClockOverlay },
-                            set: { store.idleConfig.showClockOverlay = $0; store.syncLiveBar() }
-                        )).toggleStyle(.switch).controlSize(.small).font(.caption)
-                    }
-                }
-                .padding(11).background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
-
-                // Surface + Launch at Login + Backup
-                HStack(alignment: .top, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Estilo y diseño de la barra").font(.subheadline.weight(.semibold))
-                        Picker("", selection: Binding(get: { store.barTheme }, set: { store.barTheme = $0; store.syncLiveBar(forceRePresent: true) })) {
-                            ForEach(TouchBarSurfaceTheme.allCases) { t in Text(t.rawValue).tag(t) }
-                        }.pickerStyle(.segmented).labelsHidden()
-                        Toggle("Barra completa (1004 px)", isOn: Binding(
-                            get: { !store.keepControlStripOnRight },
-                            set: { store.keepControlStripOnRight = !$0; store.syncLiveBar(forceRePresent: true) }
-                        )).font(.system(size: 12))
-                        Toggle("Selector de Perfil a la izquierda", isOn: Binding(
-                            get: { store.showProfileSwitcher },
-                            set: { store.showProfileSwitcher = $0; store.syncLiveBar(forceRePresent: true) }
-                        )).font(.system(size: 12))
-                        HStack(spacing: 6) {
-                            Image(systemName: "clock").font(.caption).foregroundStyle(.secondary)
-                            Text("Formato de hora:").font(.system(size: 11.5))
-                            Picker("", selection: Binding(
-                                get: { store.clockFormat },
-                                set: { newFmt in
-                                    store.clockFormat = newFmt
-                                    if let idx = store.rightWidgets.firstIndex(where: { $0.kind == .clock }) {
-                                        let minW = store.rightWidgets[idx].iconOnly ? max(46, newFmt.recommendedWidth - 16) : newFmt.recommendedWidth
-                                        if store.rightWidgets[idx].width < minW { store.rightWidgets[idx].width = minW }
-                                    }
-                                    store.syncLiveBar()
+                StudioCard(cornerRadius: 14, padding: 13, accentTint: store.idleConfig.enabled ? .purple : nil) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        HStack {
+                            HStack(spacing: 7) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.purple.opacity(0.16)).frame(width: 24, height: 24)
+                                    Image(systemName: "sparkles").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.purple)
                                 }
-                            )) {
-                                ForEach(ClockFormatOption.allCases) { f in Text(f.rawValue).tag(f) }
-                            }.labelsHidden().controlSize(.small)
-                        }
-                        HStack(spacing: 6) {
-                            Image(systemName: "sun.max.fill").font(.caption).foregroundStyle(.secondary)
-                            Text("Brillo Touch Bar:").font(.system(size: 11.5))
-                            Slider(value: Binding(
-                                get: { store.touchBarBrightness },
-                                set: { store.touchBarBrightness = $0; store.syncLiveBar() }
-                            ), in: 0.15...1.0, step: 0.05)
-                            Text("\(Int(round(store.touchBarBrightness * 100)))%")
-                                .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
-                                .frame(width: 34, alignment: .trailing)
-                        }
-                    }
-                    .padding(11).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                                Text("Animación de reposo en Touch Bar").font(.system(size: 13, weight: .semibold))
+                            }
+                            Spacer()
+                            Toggle("Activar", isOn: Binding(
+                                get: { store.idleConfig.enabled },
+                                set: { store.idleConfig.enabled = $0; store.syncLiveBar() }
+                            )).toggleStyle(.switch).controlSize(.small)
 
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("Sistema y respaldo").font(.subheadline.weight(.semibold))
-                        Toggle("Iniciar automáticamente con macOS (2.º plano)", isOn: Binding(
-                            get: { store.launchAtLogin },
-                            set: { store.setLaunchAtLogin($0) }
-                        )).font(.system(size: 12))
-                        HStack(spacing: 8) {
-                            Button { store.exportConfigJSON() } label: { Label("Exportar JSON", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered).controlSize(.small)
-                            Button { store.importConfigJSON() } label: { Label("Importar JSON", systemImage: "square.and.arrow.down") }.buttonStyle(.bordered).controlSize(.small)
-                        }
-                        if store.accessibilityGranted {
-                            Label("Permiso de Accesibilidad activo (Ventanas, Corregir y Atajos listos)", systemImage: "checkmark.shield.fill")
-                                .font(.caption2.weight(.semibold))
-                                .foregroundStyle(.green)
-                        } else {
                             Button {
-                                store.openAccessibilitySettings()
+                                store.toggleIdlePreview()
                             } label: {
-                                Label("Permitir Accesibilidad (Corregir, Ventanas y Atajos)", systemImage: "hand.raised.fill")
-                                    .font(.caption2.weight(.semibold))
+                                Label(store.isPreviewingIdle ? "Detener en Touch Bar" : "Probar en Touch Bar", systemImage: store.isPreviewingIdle ? "stop.circle.fill" : "play.circle.fill")
+                                    .font(.caption.weight(.semibold))
                             }
                             .buttonStyle(.borderedProminent)
-                            .tint(.orange)
+                            .tint(store.isPreviewingIdle ? .orange : .purple)
                             .controlSize(.small)
                         }
+
+                        // Real-time animated strip preview matching physical Touch Bar
+                        IdleAnimationPreviewRepresentable(config: store.idleConfig, batteryText: "78%", clockFormat: store.clockFormat)
+                            .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
+                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .padding(6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(LinearGradient(colors: [Color(white: 0.13), Color(white: 0.06)], startPoint: .top, endPoint: .bottom))
+                            )
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.7))
+
+                        HStack(spacing: 6) {
+                            Text("Estilo:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            ForEach(IdleAnimationStyle.allCases) { st in
+                                let isSel = (store.idleConfig.style == st)
+                                Button {
+                                    store.idleConfig.style = st
+                                    store.syncLiveBar()
+                                } label: {
+                                    Label(st.rawValue, systemImage: st.sfSymbol)
+                                        .font(.system(size: 11, weight: isSel ? .semibold : .medium))
+                                        .padding(.horizontal, 9).padding(.vertical, 4.5)
+                                        .background(isSel ? Color.accentColor : Color.primary.opacity(0.06), in: Capsule())
+                                        .foregroundStyle(isSel ? .white : .primary)
+                                        .shadow(color: isSel ? Color.accentColor.opacity(0.28) : .clear, radius: 4, y: 1)
+                                }
+                                .buttonStyle(PremiumPressStyle(scale: 0.95))
+                            }
+                        }
+
+                        HStack(spacing: 12) {
+                            HStack(spacing: 6) {
+                                Text("Paleta:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Picker("", selection: Binding(
+                                    get: { store.idleConfig.palette },
+                                    set: { store.idleConfig.palette = $0; store.syncLiveBar() }
+                                )) {
+                                    ForEach(IdleColorPalette.allCases) { p in Text(p.rawValue).tag(p) }
+                                }.labelsHidden().frame(width: 125)
+                            }
+
+                            HStack(spacing: 6) {
+                                Text("Activar tras:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Picker("", selection: Binding(
+                                    get: { store.idleConfig.timeoutSeconds },
+                                    set: { store.idleConfig.timeoutSeconds = $0; store.syncLiveBar() }
+                                )) {
+                                    ForEach(timeoutChoices, id: \.0) { sec, lbl in Text(lbl).tag(sec) }
+                                }.labelsHidden().frame(width: 92)
+                            }
+
+                            HStack(spacing: 5) {
+                                Text("Velocidad:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Slider(value: Binding(
+                                    get: { store.idleConfig.speed },
+                                    set: { store.idleConfig.speed = $0; store.syncLiveBar() }
+                                ), in: 0.4...2.0, step: 0.1)
+                                .frame(width: 95)
+                            }
+
+                            Spacer()
+
+                            Toggle("Reloj", isOn: Binding(
+                                get: { store.idleConfig.showClockOverlay },
+                                set: { store.idleConfig.showClockOverlay = $0; store.syncLiveBar() }
+                            )).toggleStyle(.switch).controlSize(.small).font(.caption)
+                        }
                     }
-                    .padding(11).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 10))
+                }
+
+                // Surface + Launch at Login + Backup
+                HStack(alignment: .top, spacing: 11) {
+                    StudioCard(cornerRadius: 14, padding: 13) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            StudioSectionLabel(text: "ESTILO Y DISEÑO", symbol: "paintpalette.fill")
+                            Picker("", selection: Binding(get: { store.barTheme }, set: { store.barTheme = $0; store.syncLiveBar(forceRePresent: true) })) {
+                                ForEach(TouchBarSurfaceTheme.allCases) { t in Text(t.rawValue).tag(t) }
+                            }.pickerStyle(.segmented).labelsHidden()
+                            Toggle("Barra completa (1004 px)", isOn: Binding(
+                                get: { !store.keepControlStripOnRight },
+                                set: { store.keepControlStripOnRight = !$0; store.syncLiveBar(forceRePresent: true) }
+                            )).font(.system(size: 12))
+                            Toggle("Selector de Perfil a la izquierda", isOn: Binding(
+                                get: { store.showProfileSwitcher },
+                                set: { store.showProfileSwitcher = $0; store.syncLiveBar(forceRePresent: true) }
+                            )).font(.system(size: 12))
+                            HStack(spacing: 6) {
+                                Image(systemName: "clock").font(.caption).foregroundStyle(.secondary)
+                                Text("Formato de hora:").font(.system(size: 11.5))
+                                Picker("", selection: Binding(
+                                    get: { store.clockFormat },
+                                    set: { newFmt in
+                                        store.clockFormat = newFmt
+                                        if let idx = store.rightWidgets.firstIndex(where: { $0.kind == .clock }) {
+                                            let minW = store.rightWidgets[idx].iconOnly ? max(46, newFmt.recommendedWidth - 16) : newFmt.recommendedWidth
+                                            if store.rightWidgets[idx].width < minW { store.rightWidgets[idx].width = minW }
+                                        }
+                                        store.syncLiveBar()
+                                    }
+                                )) {
+                                    ForEach(ClockFormatOption.allCases) { f in Text(f.rawValue).tag(f) }
+                                }.labelsHidden().controlSize(.small)
+                            }
+                            HStack(spacing: 6) {
+                                Image(systemName: "sun.max.fill").font(.caption).foregroundStyle(.secondary)
+                                Text("Brillo OLED:").font(.system(size: 11.5))
+                                Slider(value: Binding(
+                                    get: { store.touchBarBrightness },
+                                    set: { store.touchBarBrightness = $0; store.syncLiveBar() }
+                                ), in: 0.15...1.0, step: 0.05)
+                                Text("\(Int(round(store.touchBarBrightness * 100)))%")
+                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                    .frame(width: 34, alignment: .trailing)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    StudioCard(cornerRadius: 14, padding: 13) {
+                        VStack(alignment: .leading, spacing: 9) {
+                            StudioSectionLabel(text: "SISTEMA Y RESPALDO", symbol: "gearshape.fill")
+                            Toggle("Iniciar automáticamente con macOS (2.º plano)", isOn: Binding(
+                                get: { store.launchAtLogin },
+                                set: { store.setLaunchAtLogin($0) }
+                            )).font(.system(size: 12))
+                            HStack(spacing: 8) {
+                                Button { store.exportConfigJSON() } label: { Label("Exportar JSON", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered).controlSize(.small)
+                                Button { store.importConfigJSON() } label: { Label("Importar JSON", systemImage: "square.and.arrow.down") }.buttonStyle(.bordered).controlSize(.small)
+                            }
+                            if store.accessibilityGranted {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
+                                    Text("Accesibilidad activa (Ventanas, Corregir y Portapapeles listos)")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.green)
+                                }
+                                .padding(.horizontal, 8).padding(.vertical, 5)
+                                .background(Color.green.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            } else {
+                                Button {
+                                    store.openAccessibilitySettings()
+                                } label: {
+                                    Label("Permitir Accesibilidad (Corregir, Ventanas y Atajos)", systemImage: "hand.raised.fill")
+                                        .font(.caption2.weight(.semibold))
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(.orange)
+                                .controlSize(.small)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
 
                 // 1-Click Themes
-                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible(), spacing: 11)], spacing: 11) {
                     themeCard("Modo Claro Pastel", "Tonos claros y suaves", .light, [RGBAColor(r: 0.96, g: 0.96, b: 0.98), RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 1.0, g: 0.54, b: 0.50), RGBAColor(r: 0.49, g: 0.91, b: 0.67), RGBAColor(r: 1.0, g: 0.81, b: 0.44)])
                     themeCard("Blanco Minimalista", "Teclas blancas limpias", .light, [RGBAColor(r: 1.0, g: 1.0, b: 1.0)])
                     themeCard("OLED Pastel", "Negro OLED + acentos claros", .oled, [RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 0.69, g: 0.66, b: 1.0), RGBAColor(r: 0.49, g: 0.91, b: 0.67), RGBAColor(r: 1.0, g: 0.54, b: 0.50)])
                     themeCard("Gris Profesional", "Sobrio y elegante", .frosted, [RGBAColor(r: 0.92, g: 0.93, b: 0.95), RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 0.84, g: 0.85, b: 0.88)])
                 }
             }
-            .padding(.top, 6)
+            .padding(.top, 2)
         }
     }
 
     @ViewBuilder
     private func themeCard(_ title: String, _ desc: String, _ surface: TouchBarSurfaceTheme, _ colors: [RGBAColor]) -> some View {
         Button { store.applyPalette(colors, surface: surface) } label: {
-            VStack(alignment: .leading, spacing: 5) {
-                HStack {
-                    Text(title).font(.caption.weight(.semibold))
-                    Spacer()
-                    Text("Aplicar").font(.caption2).foregroundStyle(Color.accentColor)
+            StudioCard(cornerRadius: 12, padding: 11) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(title).font(.system(size: 12, weight: .semibold))
+                        Spacer()
+                        Text("Aplicar")
+                            .font(.system(size: 10, weight: .semibold))
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Color.accentColor.opacity(0.14), in: Capsule())
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    Text(desc).font(.caption2).foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        ForEach(colors.indices, id: \.self) { i in
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(colors[i].swiftColor)
+                                .frame(height: 15)
+                                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Color.white.opacity(0.30), lineWidth: 0.5))
+                        }
+                    }
+                    .padding(5)
+                    .background(surface.stripSwiftColor, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.6))
                 }
-                Text(desc).font(.caption2).foregroundStyle(.secondary)
-                HStack(spacing: 4) {
-                    ForEach(colors.indices, id: \.self) { i in RoundedRectangle(cornerRadius: 4).fill(colors[i].swiftColor).frame(height: 13) }
-                }.padding(4).background(surface.stripSwiftColor, in: RoundedRectangle(cornerRadius: 5))
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .padding(9).frame(maxWidth: .infinity, alignment: .leading)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 8))
-        }.buttonStyle(.plain)
+        }
+        .buttonStyle(PremiumPressStyle(scale: 0.97))
     }
 }
 
@@ -5792,15 +6315,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         let vis = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 760)
-        let w = min(880, vis.width - 80)
-        let h = min(600, vis.height - 60)
+        let w = min(920, vis.width - 70)
+        let h = min(650, vis.height - 50)
         let win = NSWindow(
             contentRect: NSRect(x: vis.midX - w / 2, y: vis.midY - h / 2, width: w, height: h),
-            styleMask: [.titled, .closable, .miniaturizable, .resizable],
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
             backing: .buffered, defer: false
         )
-        win.minSize = NSSize(width: 740, height: 500)
+        win.minSize = NSSize(width: 780, height: 540)
         win.title = "TouchBar Studio"
+        win.titleVisibility = .hidden
+        win.titlebarAppearsTransparent = true
+        win.isMovableByWindowBackground = true
         win.isReleasedWhenClosed = false
         win.contentView = NSHostingView(rootView: ContentView(store: store))
         win.makeKeyAndOrderFront(nil)
