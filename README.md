@@ -30,6 +30,8 @@
   <p>
     <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Download v1.1.0</strong></a>
     ·
+    <a href="#demo">Demo</a>
+    ·
     <a href="#features">Features</a>
     ·
     <a href="#installation">Installation</a>
@@ -43,6 +45,10 @@
 ---
 
 **TouchBar Studio** turns the MacBook Pro Touch Bar into a fast, customizable, **100% native** control center and productivity hub — built purely with **SwiftUI + AppKit**, zero Electron, zero third-party dependencies, and zero telemetry.
+
+## Demo
+
+https://github.com/user-attachments/assets/dad75526-1864-47f0-9c25-be21d5428689
 
 ## Why TouchBar Studio?
 
