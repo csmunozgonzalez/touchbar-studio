@@ -23,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             reason: "Keep TouchBar Studio responsive"
         )
         setupWakeAndUnlockObservers()
+        NotificationHelper.shared.configure()
         setupMenuBar()
         store.onLanguageChanged = { [weak self] in
             self?.rebuildMenuBar()

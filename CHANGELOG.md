@@ -2,6 +2,11 @@
 
 All notable changes to **TouchBar Studio** are documented in this file following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.1.1] - 2026-12-11
+
+### Improved
+- **Native macOS Notifications with App Icon (`UserNotifications`):** Migrated Microphone, Pomodoro Pro, Caffeine timer, and Copy IP notifications from `osascript` to `UNUserNotificationCenter`, so every notification banner now displays the official **TouchBar Studio** app icon (even while the Studio window is active in the foreground).
+
 ## [1.1.0] - 2026-12-11
 
 ### Added

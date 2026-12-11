@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
 APP_NAME="TouchBar Studio.app"
 APP_BUNDLE="$DIST_DIR/$APP_NAME"
-VERSION="${VERSION:-1.1.0}"
+VERSION="${VERSION:-1.1.1}"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
 MAKE_ZIP=false
 UNIVERSAL=false
@@ -43,6 +43,7 @@ COMMON_FLAGS=(
   -framework CoreAudio
   -framework AudioToolbox
   -framework ApplicationServices
+  -framework UserNotifications
 )
 
 OUT_BIN="$APP_BUNDLE/Contents/MacOS/TouchBarStudio"

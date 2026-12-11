@@ -786,15 +786,25 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
 
     private func toggleMicLive() {
         micIsMuted.toggle()
-        if let store { refreshWidgetsUI(store: store) }
+        if let store {
+            refreshWidgetsUI(store: store)
+            store.statusMessage = micIsMuted
+                ? L10n.t("Microphone muted (0%)", "Micrófono silenciado (0%)")
+                : L10n.t("Microphone active (85%)", "Micrófono activo (85%)")
+        }
         let targetVol = micIsMuted ? 0 : 85
         let msg = micIsMuted
             ? L10n.t("Microphone muted (0%)", "Micrófono silenciado (0%)")
             : L10n.t("Microphone active (85%)", "Micrófono activo (85%)")
+        NotificationHelper.shared.post(
+            title: "TouchBar Studio",
+            body: msg,
+            identifier: "com.cristian.touchbar-studio.mic"
+        )
         DispatchQueue.global(qos: .userInitiated).async {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-            p.arguments = ["-e", "set volume input volume \(targetVol)", "-e", "display notification \"\(msg)\" with title \"TouchBar Studio\""]
+            p.arguments = ["-e", "set volume input volume \(targetVol)"]
             try? p.run()
         }
     }

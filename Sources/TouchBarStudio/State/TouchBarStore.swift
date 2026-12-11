@@ -282,15 +282,7 @@ BTN=$(osascript - "CPU: ${CPU}\n\(freeRamLbl): ${MEM}\n\(battLbl): ${BATT}\nIP: 
         maxW.rebuildScriptFromShortcut()
         var center = StudioButtonItem(title: L10n.t("Center", "Centro"), color: RGBAColor(r: 1.0, g: 0.81, b: 0.44), sfSymbol: "rectangle.center.inset.filled", iconOnly: false, width: 76, kind: .windowAction, targetValue: WindowSnapAction.center.rawValue)
         center.rebuildScriptFromShortcut()
-        let copiedLbl = L10n.t("Copied: ", "Copiada: ")
-        let localIPLbl = L10n.t("Local IP", "IP Local")
-        let noIPLbl = L10n.t("No IP", "Sin IP")
-        let ipBtn = StudioButtonItem(title: L10n.t("Copy IP", "Copiar IP"), color: RGBAColor(r: 0.96, g: 0.96, b: 0.98), sfSymbol: "network", iconOnly: false, width: 92, kind: .customScript, script: """
-#!/bin/zsh
-IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "\(noIPLbl)")
-printf "%s" "$IP" | pbcopy
-osascript - "$IP" -e 'on run argv' -e 'display notification ("\(copiedLbl)" & item 1 of argv) with title "\(localIPLbl)"' -e 'end run'
-""")
+        let ipBtn = StudioButtonItem(title: L10n.t("Copy IP", "Copiar IP"), color: RGBAColor(r: 0.96, g: 0.96, b: 0.98), sfSymbol: "network", iconOnly: false, width: 92, kind: .customScript, script: "#builtin:copyip")
         return TouchBarProfile(name: L10n.t("Windows", "Ventanas"), sfSymbol: "macwindow.on.rectangle", buttons: [left, right, maxW, center, ipBtn])
     }
 
@@ -529,6 +521,13 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("\(copiedLbl)" & it
             AutocorrectHelper.runOnFocusedField { [weak self] msg in
                 self?.statusMessage = msg
             }
+            return
+        }
+
+        // Built-in local IP copy with native TouchBar Studio notification
+        if item.script.trimmingCharacters(in: .whitespacesAndNewlines) == "#builtin:copyip"
+            || (item.script.contains("ipconfig getifaddr en0") && item.script.contains("pbcopy")) {
+            copyLocalIPWithNotification()
             return
         }
 
@@ -1104,12 +1103,11 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("\(copiedLbl)" & it
                 let notifBody = finishedWork
                     ? L10n.t("Great focus! Take a \(miniApps.pomoBreakMinutes) min break.", "¡Excelente foco! Tómate \(miniApps.pomoBreakMinutes) min de descanso.")
                     : L10n.t("Ready for another \(miniApps.pomoWorkMinutes) min session!", "¡Listo para otra sesión de \(miniApps.pomoWorkMinutes) min!")
-                DispatchQueue.global(qos: .utility).async {
-                    let p = Process()
-                    p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-                    p.arguments = ["-e", "display notification \"\(notifBody)\" with title \"\(notifTitle)\""]
-                    try? p.run()
-                }
+                NotificationHelper.shared.post(
+                    title: notifTitle,
+                    body: notifBody,
+                    identifier: "com.cristian.touchbar-studio.pomodoro"
+                )
                 if miniApps.pomoAutoBreak {
                     pomoIsBreak.toggle()
                 }
@@ -1130,6 +1128,11 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("\(copiedLbl)" & it
             if let end = caffeineEndsAt, Date() >= end {
                 stopCaffeine()
                 statusMessage = L10n.t("Caffeine timer finished", "Temporizador de Cafeína finalizado")
+                NotificationHelper.shared.post(
+                    title: L10n.t("Caffeine Finished", "Cafeína finalizada"),
+                    body: L10n.t("Normal macOS sleep restored.", "Reposo normal de macOS restaurado."),
+                    identifier: "com.cristian.touchbar-studio.caffeine"
+                )
                 needsBarRefresh = true
             } else if let p = caffeineProcess, !p.isRunning {
                 stopCaffeine()
@@ -1148,6 +1151,34 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("\(copiedLbl)" & it
         }
 
         return needsBarRefresh
+    }
+
+    private func copyLocalIPWithNotification() {
+        DispatchQueue.global(qos: .userInitiated).async {
+            let p = Process()
+            p.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            p.arguments = ["-c", "ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null"]
+            let pipe = Pipe()
+            p.standardOutput = pipe
+            p.standardError = Pipe()
+            try? p.run()
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            p.waitUntilExit()
+            let ip = (String(data: data, encoding: .utf8) ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            Task { @MainActor in
+                let finalIP = ip.isEmpty ? L10n.t("No IP", "Sin IP") : ip
+                let pb = NSPasteboard.general
+                pb.clearContents()
+                pb.setString(finalIP, forType: .string)
+                let body = L10n.t("Copied: \(finalIP)", "Copiada: \(finalIP)")
+                self.statusMessage = "\(L10n.t("Local IP", "IP Local")) — \(body)"
+                NotificationHelper.shared.post(
+                    title: L10n.t("Local IP", "IP Local"),
+                    body: body,
+                    identifier: "com.cristian.touchbar-studio.ip"
+                )
+            }
+        }
     }
 }
 

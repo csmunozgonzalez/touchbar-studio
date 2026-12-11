@@ -28,7 +28,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Download v1.1.0</strong></a>
+    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Download v1.1.1</strong></a>
     ·
     <a href="#demo">Demo</a>
     ·
