@@ -1,0 +1,38 @@
+name: macOS Build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Build TouchBar Studio (macOS)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Show Swift version
+        run: swiftc --version
+
+      - name: Build and package TouchBar Studio
+        run: |
+          chmod +x scripts/build.sh
+          ./scripts/build.sh --adhoc --zip
+
+      - name: Verify app bundle
+        run: |
+          test -x "dist/TouchBar Studio.app/Contents/MacOS/TouchBarStudio"
+          codesign --verify --deep --strict "dist/TouchBar Studio.app"
+          ls -lh dist/
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: TouchBar-Studio-macOS
+          path: dist/TouchBar-Studio-*.zip
+          retention-days: 14

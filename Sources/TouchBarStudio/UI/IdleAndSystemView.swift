@@ -1,0 +1,244 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Cristian Stiven Muñoz González
+
+import SwiftUI
+
+struct IdleAndSystemView: View {
+    @ObservedObject var store: TouchBarStore
+
+    private let timeoutChoices: [(Int, String)] = [
+        (15, "15 seg"), (30, "30 seg"), (45, "45 seg"),
+        (60, "1 min"), (120, "2 min"), (300, "5 min")
+    ]
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 11) {
+                // Idle Animation Studio Card
+                StudioCard(cornerRadius: 14, padding: 13, accentTint: store.idleConfig.enabled ? .purple : nil) {
+                    VStack(alignment: .leading, spacing: 9) {
+                        HStack {
+                            HStack(spacing: 7) {
+                                ZStack {
+                                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.purple.opacity(0.16)).frame(width: 24, height: 24)
+                                    Image(systemName: "sparkles").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.purple)
+                                }
+                                Text("Animación de reposo en Touch Bar").font(.system(size: 13, weight: .semibold))
+                            }
+                            Spacer()
+                            Toggle("Activar", isOn: Binding(
+                                get: { store.idleConfig.enabled },
+                                set: { store.idleConfig.enabled = $0; store.syncLiveBar() }
+                            )).toggleStyle(.switch).controlSize(.small)
+
+                            Button {
+                                store.toggleIdlePreview()
+                            } label: {
+                                Label(store.isPreviewingIdle ? "Detener en Touch Bar" : "Probar en Touch Bar", systemImage: store.isPreviewingIdle ? "stop.circle.fill" : "play.circle.fill")
+                                    .font(.caption.weight(.semibold))
+                            }
+                            .buttonStyle(.borderedProminent)
+                            .tint(store.isPreviewingIdle ? .orange : .purple)
+                            .controlSize(.small)
+                        }
+
+                        // Real-time animated strip preview matching physical Touch Bar
+                        IdleAnimationPreviewRepresentable(config: store.idleConfig, batteryText: "78%", clockFormat: store.clockFormat)
+                            .frame(maxWidth: .infinity, minHeight: 34, maxHeight: 34)
+                            .clipShape(RoundedRectangle(cornerRadius: 7, style: .continuous))
+                            .padding(6)
+                            .background(
+                                RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                    .fill(LinearGradient(colors: [Color(white: 0.13), Color(white: 0.06)], startPoint: .top, endPoint: .bottom))
+                            )
+                            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.7))
+
+                        HStack(spacing: 6) {
+                            Text("Estilo:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            ForEach(IdleAnimationStyle.allCases) { st in
+                                let isSel = (store.idleConfig.style == st)
+                                Button {
+                                    store.idleConfig.style = st
+                                    store.syncLiveBar()
+                                } label: {
+                                    Label(st.rawValue, systemImage: st.sfSymbol)
+                                        .font(.system(size: 11, weight: isSel ? .semibold : .medium))
+                                        .padding(.horizontal, 9).padding(.vertical, 4.5)
+                                        .background(isSel ? Color.accentColor : Color.primary.opacity(0.06), in: Capsule())
+                                        .foregroundStyle(isSel ? .white : .primary)
+                                        .shadow(color: isSel ? Color.accentColor.opacity(0.28) : .clear, radius: 4, y: 1)
+                                }
+                                .buttonStyle(PremiumPressStyle(scale: 0.95))
+                            }
+                        }
+
+                        HStack(spacing: 12) {
+                            HStack(spacing: 6) {
+                                Text("Paleta:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Picker("", selection: Binding(
+                                    get: { store.idleConfig.palette },
+                                    set: { store.idleConfig.palette = $0; store.syncLiveBar() }
+                                )) {
+                                    ForEach(IdleColorPalette.allCases) { p in Text(p.rawValue).tag(p) }
+                                }.labelsHidden().frame(width: 125)
+                            }
+
+                            HStack(spacing: 6) {
+                                Text("Activar tras:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Picker("", selection: Binding(
+                                    get: { store.idleConfig.timeoutSeconds },
+                                    set: { store.idleConfig.timeoutSeconds = $0; store.syncLiveBar() }
+                                )) {
+                                    ForEach(timeoutChoices, id: \.0) { sec, lbl in Text(lbl).tag(sec) }
+                                }.labelsHidden().frame(width: 92)
+                            }
+
+                            HStack(spacing: 5) {
+                                Text("Velocidad:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Slider(value: Binding(
+                                    get: { store.idleConfig.speed },
+                                    set: { store.idleConfig.speed = $0; store.syncLiveBar() }
+                                ), in: 0.4...2.0, step: 0.1)
+                                .frame(width: 95)
+                            }
+
+                            Spacer()
+
+                            Toggle("Reloj", isOn: Binding(
+                                get: { store.idleConfig.showClockOverlay },
+                                set: { store.idleConfig.showClockOverlay = $0; store.syncLiveBar() }
+                            )).toggleStyle(.switch).controlSize(.small).font(.caption)
+                        }
+                    }
+                }
+
+                // Surface + Launch at Login + Backup
+                HStack(alignment: .top, spacing: 11) {
+                    StudioCard(cornerRadius: 14, padding: 13) {
+                        VStack(alignment: .leading, spacing: 8) {
+                            StudioSectionLabel(text: "ESTILO Y DISEÑO", symbol: "paintpalette.fill")
+                            Picker("", selection: Binding(get: { store.barTheme }, set: { store.barTheme = $0; store.syncLiveBar(forceRePresent: true) })) {
+                                ForEach(TouchBarSurfaceTheme.allCases) { t in Text(t.rawValue).tag(t) }
+                            }.pickerStyle(.segmented).labelsHidden()
+                            Toggle("Barra completa (1004 px)", isOn: Binding(
+                                get: { !store.keepControlStripOnRight },
+                                set: { store.keepControlStripOnRight = !$0; store.syncLiveBar(forceRePresent: true) }
+                            )).font(.system(size: 12))
+                            Toggle("Selector de Perfil a la izquierda", isOn: Binding(
+                                get: { store.showProfileSwitcher },
+                                set: { store.showProfileSwitcher = $0; store.syncLiveBar(forceRePresent: true) }
+                            )).font(.system(size: 12))
+                            HStack(spacing: 6) {
+                                Image(systemName: "clock").font(.caption).foregroundStyle(.secondary)
+                                Text("Formato de hora:").font(.system(size: 11.5))
+                                Picker("", selection: Binding(
+                                    get: { store.clockFormat },
+                                    set: { newFmt in
+                                        store.clockFormat = newFmt
+                                        if let idx = store.rightWidgets.firstIndex(where: { $0.kind == .clock }) {
+                                            let minW = store.rightWidgets[idx].iconOnly ? max(46, newFmt.recommendedWidth - 16) : newFmt.recommendedWidth
+                                            if store.rightWidgets[idx].width < minW { store.rightWidgets[idx].width = minW }
+                                        }
+                                        store.syncLiveBar()
+                                    }
+                                )) {
+                                    ForEach(ClockFormatOption.allCases) { f in Text(f.rawValue).tag(f) }
+                                }.labelsHidden().controlSize(.small)
+                            }
+                            HStack(spacing: 6) {
+                                Image(systemName: "sun.max.fill").font(.caption).foregroundStyle(.secondary)
+                                Text("Brillo OLED:").font(.system(size: 11.5))
+                                Slider(value: Binding(
+                                    get: { store.touchBarBrightness },
+                                    set: { store.touchBarBrightness = $0; store.syncLiveBar() }
+                                ), in: 0.15...1.0, step: 0.05)
+                                Text("\(Int(round(store.touchBarBrightness * 100)))%")
+                                    .font(.system(size: 10.5, weight: .semibold, design: .monospaced))
+                                    .frame(width: 34, alignment: .trailing)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    StudioCard(cornerRadius: 14, padding: 13) {
+                        VStack(alignment: .leading, spacing: 9) {
+                            StudioSectionLabel(text: "SISTEMA Y RESPALDO", symbol: "gearshape.fill")
+                            Toggle("Iniciar automáticamente con macOS (2.º plano)", isOn: Binding(
+                                get: { store.launchAtLogin },
+                                set: { store.setLaunchAtLogin($0) }
+                            )).font(.system(size: 12))
+                            HStack(spacing: 8) {
+                                Button { store.exportConfigJSON() } label: { Label("Exportar JSON", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered).controlSize(.small)
+                                Button { store.importConfigJSON() } label: { Label("Importar JSON", systemImage: "square.and.arrow.down") }.buttonStyle(.bordered).controlSize(.small)
+                            }
+                            if store.accessibilityGranted {
+                                HStack(spacing: 6) {
+                                    Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
+                                    Text("Accesibilidad activa (Ventanas, Corregir y Portapapeles listos)")
+                                        .font(.caption2.weight(.semibold))
+                                        .foregroundStyle(.green)
+                                }
+                                .padding(.horizontal, 8).padding(.vertical, 5)
+                                .background(Color.green.opacity(0.10), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                            } else {
+                                Button {
+                                    store.openAccessibilitySettings()
+                                } label: {
+                                    Label("Permitir Accesibilidad (Corregir, Ventanas y Atajos)", systemImage: "hand.raised.fill")
+                                        .font(.caption2.weight(.semibold))
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .tint(.orange)
+                                .controlSize(.small)
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+
+                // 1-Click Themes
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible(), spacing: 11)], spacing: 11) {
+                    themeCard("Modo Claro Pastel", "Tonos claros y suaves", .light, [RGBAColor(r: 0.96, g: 0.96, b: 0.98), RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 1.0, g: 0.54, b: 0.50), RGBAColor(r: 0.49, g: 0.91, b: 0.67), RGBAColor(r: 1.0, g: 0.81, b: 0.44)])
+                    themeCard("Blanco Minimalista", "Teclas blancas limpias", .light, [RGBAColor(r: 1.0, g: 1.0, b: 1.0)])
+                    themeCard("OLED Pastel", "Negro OLED + acentos claros", .oled, [RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 0.69, g: 0.66, b: 1.0), RGBAColor(r: 0.49, g: 0.91, b: 0.67), RGBAColor(r: 1.0, g: 0.54, b: 0.50)])
+                    themeCard("Gris Profesional", "Sobrio y elegante", .frosted, [RGBAColor(r: 0.92, g: 0.93, b: 0.95), RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 0.84, g: 0.85, b: 0.88)])
+                }
+            }
+            .padding(.top, 2)
+        }
+    }
+
+    @ViewBuilder
+    private func themeCard(_ title: String, _ desc: String, _ surface: TouchBarSurfaceTheme, _ colors: [RGBAColor]) -> some View {
+        Button { store.applyPalette(colors, surface: surface) } label: {
+            StudioCard(cornerRadius: 12, padding: 11) {
+                VStack(alignment: .leading, spacing: 6) {
+                    HStack {
+                        Text(title).font(.system(size: 12, weight: .semibold))
+                        Spacer()
+                        Text("Aplicar")
+                            .font(.system(size: 10, weight: .semibold))
+                            .padding(.horizontal, 7).padding(.vertical, 2)
+                            .background(Color.accentColor.opacity(0.14), in: Capsule())
+                            .foregroundStyle(Color.accentColor)
+                    }
+                    Text(desc).font(.caption2).foregroundStyle(.secondary)
+                    HStack(spacing: 4) {
+                        ForEach(colors.indices, id: \.self) { i in
+                            RoundedRectangle(cornerRadius: 4, style: .continuous)
+                                .fill(colors[i].swiftColor)
+                                .frame(height: 15)
+                                .overlay(RoundedRectangle(cornerRadius: 4, style: .continuous).strokeBorder(Color.white.opacity(0.30), lineWidth: 0.5))
+                        }
+                    }
+                    .padding(5)
+                    .background(surface.stripSwiftColor, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.6))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
+        .buttonStyle(PremiumPressStyle(scale: 0.97))
+    }
+}
+

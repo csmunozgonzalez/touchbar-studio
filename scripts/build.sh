@@ -27,6 +27,13 @@ mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 cp "$ROOT_DIR/Resources/Info.plist" "$APP_BUNDLE/Contents/Info.plist"
 cp "$ROOT_DIR/Resources/AppIcon.icns" "$APP_BUNDLE/Contents/Resources/AppIcon.icns"
 
+SWIFT_FILES=()
+while IFS= read -r file; do
+  SWIFT_FILES+=("$file")
+done < <(find "$ROOT_DIR/Sources/TouchBarStudio" -name '*.swift' | sort)
+
+echo "==> Compilando ${#SWIFT_FILES[@]} módulos Swift..."
+
 swiftc -O -parse-as-library \
   -framework SwiftUI \
   -framework AppKit \
@@ -35,7 +42,7 @@ swiftc -O -parse-as-library \
   -framework CoreAudio \
   -framework AudioToolbox \
   -framework ApplicationServices \
-  "$ROOT_DIR/Sources/TouchBarStudio/main.swift" \
+  "${SWIFT_FILES[@]}" \
   -o "$APP_BUNDLE/Contents/MacOS/TouchBarStudio"
 
 chmod +x "$APP_BUNDLE/Contents/MacOS/TouchBarStudio"

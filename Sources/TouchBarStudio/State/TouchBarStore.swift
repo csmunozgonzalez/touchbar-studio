@@ -1,0 +1,1111 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Cristian Stiven Muñoz González
+
+import SwiftUI
+import AppKit
+import UniformTypeIdentifiers
+import ApplicationServices
+
+// MARK: - Store
+
+@MainActor
+final class TouchBarStore: ObservableObject {
+    @Published var profiles: [TouchBarProfile] = []
+    @Published var activeProfileIndex: Int = 0
+    @Published var selectedID: UUID?
+    @Published var isEditingProfile: Bool = false
+
+    @Published var rightWidgets: [RightWidgetItem] = []
+    @Published var selectedRightID: UUID?
+    @Published var idleConfig: IdleAnimationConfig = IdleAnimationConfig()
+    @Published var isPreviewingIdle: Bool = false
+    @Published var touchBarBrightness: Double = 1.0
+    @Published var clockFormat: ClockFormatOption = .h24
+    @Published var miniApps: MiniAppsConfig = MiniAppsConfig()
+
+    // Live Mini-Apps Runtime State (synced between Touch Bar & Desktop UI)
+    @Published var pomoRunning: Bool = false
+    @Published var pomoIsBreak: Bool = false
+    @Published var pomoSecondsLeft: Int = 25 * 60
+    @Published var pomoAlertFlash: Bool = false
+    private var pomoFlashTicksLeft: Int = 0
+
+    @Published var caffeineActive: Bool = false
+    @Published var caffeineEndsAt: Date? = nil
+    private var caffeineProcess: Process?
+
+    @Published var stopwatchRunning: Bool = false
+    @Published var stopwatchSeconds: Int = 0
+    @Published var stopwatchLaps: [String] = []
+
+    @Published var clipboardHistory: [ClipboardEntry] = []
+    private var lastObservedPasteboardCount: Int = NSPasteboard.general.changeCount
+
+    @Published var newTodoText: String = ""
+
+    @Published var weatherTemp: String = "--°"
+    @Published var weatherCondition: String = "Actualizando…"
+    @Published var weatherLocation: String = ""
+    @Published var weatherSymbol: String = "cloud.sun.fill"
+    private var weatherTickCounter: Int = 0
+
+    @Published var barTheme: TouchBarSurfaceTheme = .light
+    @Published var keepControlStripOnRight: Bool = false
+    @Published var showProfileSwitcher: Bool = true
+    @Published var showLiveMic: Bool = true
+    @Published var showLivePomodoro: Bool = false
+    @Published var showLiveCPU: Bool = false
+    @Published var showLiveMedia: Bool = false
+    @Published var showSliders: Bool = true
+    @Published var showLiveBattery: Bool = true
+    @Published var showLiveClock: Bool = true
+    @Published var liveBarEnabled: Bool = true
+    @Published var launchAtLogin: Bool = false
+    @Published var accessibilityGranted: Bool = AXIsProcessTrusted()
+
+    @Published var appAppearance: AppAppearanceMode = .light
+    @Published var selectedTab: Int = 0
+    @Published var statusMessage: String = "TouchBar Studio 4.0 listo"
+
+    @Published var installedApps: [String] = []
+    @Published var macShortcuts: [String] = []
+
+    var activeProfile: TouchBarProfile? {
+        guard profiles.indices.contains(activeProfileIndex) else { return profiles.first }
+        return profiles[activeProfileIndex]
+    }
+
+    var currentButtons: [StudioButtonItem] {
+        get {
+            guard profiles.indices.contains(activeProfileIndex) else { return [] }
+            return profiles[activeProfileIndex].buttons
+        }
+        set {
+            guard profiles.indices.contains(activeProfileIndex) else { return }
+            profiles[activeProfileIndex].buttons = newValue
+        }
+    }
+
+    private var saveWorkItem: DispatchWorkItem?
+    private let configURL: URL = {
+        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/TouchBarStudio")
+        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        return dir.appendingPathComponent("config.json")
+    }()
+    private let launchAgentURL: URL = {
+        FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents/com.cristian.touchbar-studio.plist")
+    }()
+
+    init() {
+        launchAtLogin = FileManager.default.fileExists(atPath: launchAgentURL.path)
+        loadInstalledApps()
+        loadMacShortcuts()
+        loadConfig()
+        pollClipboardIfNeeded()
+        refreshWeather()
+    }
+
+    func loadInstalledApps() {
+        var names = Set<String>()
+        let dirs = [
+            "/Applications", "/System/Applications", "/System/Applications/Utilities",
+            FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path
+        ]
+        for dir in dirs {
+            if let items = try? FileManager.default.contentsOfDirectory(atPath: dir) {
+                for item in items where item.hasSuffix(".app") {
+                    names.insert(String(item.dropLast(4)))
+                }
+            }
+        }
+        installedApps = names.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
+    func loadMacShortcuts() {
+        let proc = Process()
+        proc.executableURL = URL(fileURLWithPath: "/usr/bin/shortcuts")
+        proc.arguments = ["list"]
+        let pipe = Pipe()
+        proc.standardOutput = pipe
+        proc.standardError = Pipe()
+        try? proc.run()
+        let data = pipe.fileHandleForReading.readDataToEndOfFile()
+        proc.waitUntilExit()
+        if let str = String(data: data, encoding: .utf8) {
+            macShortcuts = str.components(separatedBy: .newlines).map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        }
+    }
+
+    func loadConfig() {
+        if let data = try? Data(contentsOf: configURL) {
+            if let v3 = try? JSONDecoder().decode(StudioConfigV3.self, from: data), !v3.profiles.isEmpty {
+                profiles = v3.profiles
+                activeProfileIndex = min(v3.activeProfileIndex, profiles.count - 1)
+                barTheme = v3.barTheme
+                keepControlStripOnRight = v3.keepControlStripOnRight
+                showProfileSwitcher = v3.showProfileSwitcher
+                showLiveMic = v3.showLiveMic
+                showLivePomodoro = v3.showLivePomodoro
+                showLiveCPU = v3.showLiveCPU
+                showLiveMedia = v3.showLiveMedia
+                showSliders = v3.showSliders
+                showLiveBattery = v3.showLiveBattery
+                showLiveClock = v3.showLiveClock
+                liveBarEnabled = v3.liveBarEnabled
+                appAppearance = v3.appAppearance
+                if let rw = v3.rightWidgets, !rw.isEmpty {
+                    rightWidgets = rw
+                } else {
+                    rightWidgets = makeMigratedRightWidgets(
+                        media: v3.showLiveMedia, cpu: v3.showLiveCPU, pomo: v3.showLivePomodoro,
+                        mic: v3.showLiveMic, sliders: v3.showSliders,
+                        battery: v3.showLiveBattery, clock: v3.showLiveClock
+                    )
+                }
+                idleConfig = v3.idleConfig ?? IdleAnimationConfig()
+                touchBarBrightness = max(0.15, min(1.0, v3.touchBarBrightness ?? 1.0))
+                clockFormat = v3.clockFormat ?? .h24
+                miniApps = v3.miniApps ?? MiniAppsConfig()
+                resetDailyPomoCountIfNeeded()
+                pomoSecondsLeft = max(1, miniApps.pomoWorkMinutes) * 60
+                selectedID = currentButtons.first?.id
+                selectedRightID = rightWidgets.first?.id
+                return
+            }
+            // Migrate existing v2 buttons cleanly into Profile 1 ("Principal")!
+            if let v2 = try? JSONDecoder().decode(LegacyStudioConfigV2.self, from: data), !v2.buttons.isEmpty {
+                let p1 = TouchBarProfile(name: "Principal", sfSymbol: "sparkles", buttons: v2.buttons)
+                profiles = [p1, makeMeetingsProfile(), makeWindowsDevProfile()]
+                activeProfileIndex = 0
+                barTheme = v2.barTheme ?? .light
+                keepControlStripOnRight = v2.keepControlStripOnRight ?? false
+                showLiveClock = v2.showLiveClock ?? true
+                showLiveBattery = v2.showLiveBattery ?? true
+                liveBarEnabled = true
+                appAppearance = v2.appAppearance ?? .light
+                rightWidgets = makeMigratedRightWidgets(
+                    media: false, cpu: false, pomo: false,
+                    mic: true, sliders: true,
+                    battery: showLiveBattery, clock: showLiveClock
+                )
+                idleConfig = IdleAnimationConfig()
+                selectedID = currentButtons.first?.id
+                selectedRightID = rightWidgets.first?.id
+                saveConfigImmediate()
+                return
+            }
+        }
+
+        // Fresh default profiles
+        profiles = [makePrimaryProfile(), makeMeetingsProfile(), makeWindowsDevProfile()]
+        activeProfileIndex = 0
+        rightWidgets = makeMigratedRightWidgets(media: false, cpu: false, pomo: false, mic: true, sliders: true, battery: true, clock: true)
+        idleConfig = IdleAnimationConfig()
+        selectedID = currentButtons.first?.id
+        selectedRightID = rightWidgets.first?.id
+        saveConfigImmediate()
+    }
+
+    func makeMigratedRightWidgets(media: Bool, cpu: Bool, pomo: Bool, mic: Bool, sliders: Bool, battery: Bool, clock: Bool) -> [RightWidgetItem] {
+        [
+            RightWidgetItem.makeDefault(.media, enabled: media),
+            RightWidgetItem.makeDefault(.cpu, enabled: cpu),
+            RightWidgetItem.makeDefault(.pomodoro, enabled: pomo),
+            RightWidgetItem.makeDefault(.mic, enabled: mic),
+            RightWidgetItem.makeDefault(.volume, enabled: sliders),
+            RightWidgetItem.makeDefault(.brightness, enabled: sliders),
+            RightWidgetItem.makeDefault(.battery, enabled: battery),
+            RightWidgetItem.makeDefault(.clock, enabled: clock),
+            RightWidgetItem.makeDefault(.close, enabled: true)
+        ]
+    }
+
+    private func makePrimaryProfile() -> TouchBarProfile {
+        var btns: [StudioButtonItem] = []
+        if installedApps.contains("Claude") {
+            var b = StudioButtonItem(title: "Claude", color: RGBAColor(r: 1.0, g: 0.94, b: 0.88), sfSymbol: "sparkles", customIconBase64: IconHelper.appIconPNG(appNameOrPath: "Claude")?.base64EncodedString(), iconOnly: true, width: 44, kind: .app, targetValue: "Claude")
+            b.rebuildScriptFromShortcut(); btns.append(b)
+        }
+        if installedApps.contains("Antigravity") {
+            var b = StudioButtonItem(title: "Antigravity", color: RGBAColor(r: 0.88, g: 0.95, b: 1.0), sfSymbol: "wand.and.stars", customIconBase64: IconHelper.appIconPNG(appNameOrPath: "Antigravity")?.base64EncodedString(), iconOnly: true, width: 44, kind: .app, targetValue: "Antigravity")
+            b.rebuildScriptFromShortcut(); btns.append(b)
+        }
+        btns.append(StudioButtonItem(title: "Sistema", color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "cpu", iconOnly: false, width: 88, kind: .customScript, script: """
+#!/bin/zsh
+CPU=$(top -l 1 -n 0 | awk '/CPU usage/ {print $3 " usr, " $7 " libre"}')
+MEM=$(memory_pressure 2>/dev/null | awk -F': ' '/System-wide memory free percentage/ {print $2}')
+BATT=$(pmset -g batt | awk -F'\t' 'NR==2 {print $2}')
+IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "Sin IP")
+BTN=$(osascript - "CPU: ${CPU}\nRAM libre: ${MEM}\nBatería: ${BATT}\nIP: ${IP}" -e 'on run argv' -e 'set r to display dialog (item 1 of argv) with title "Estado del Sistema" buttons {"Abrir Monitor", "Cerrar"} default button "Cerrar" giving up after 18' -e 'return button returned of r' -e 'end run')
+[ "$BTN" = "Abrir Monitor" ] && open -a "Activity Monitor"
+"""))
+        btns.append(StudioButtonItem(title: "Terminal", color: RGBAColor(r: 0.49, g: 0.91, b: 0.67), sfSymbol: "terminal.fill", iconOnly: false, width: 88, kind: .app, targetValue: "Terminal"))
+        btns.append(StudioButtonItem(title: "Tema", color: RGBAColor(r: 1.0, g: 0.81, b: 0.44), sfSymbol: "circle.lefthalf.filled", iconOnly: true, width: 40, kind: .customScript, script: "#!/bin/zsh\nosascript -e 'tell application \"System Events\" to tell appearance preferences to set dark mode to not dark mode'\n"))
+        btns.append(StudioButtonItem(title: "Corregir", color: RGBAColor(r: 0.69, g: 0.66, b: 1.0), sfSymbol: "textformat.abc.dottedunderline", iconOnly: false, width: 84, kind: .customScript, script: "#builtin:autocorrect"))
+        return TouchBarProfile(name: "Principal", sfSymbol: "sparkles", buttons: btns)
+    }
+
+    private func makeMeetingsProfile() -> TouchBarProfile {
+        var btns: [StudioButtonItem] = []
+        var notes = StudioButtonItem(title: "Notas", color: RGBAColor(r: 1.0, g: 0.86, b: 0.48), sfSymbol: "note.text", customIconBase64: IconHelper.appIconPNG(appNameOrPath: "Notes")?.base64EncodedString(), iconOnly: false, width: 86, kind: .app, targetValue: "Notes")
+        notes.rebuildScriptFromShortcut(); btns.append(notes)
+        btns.append(StudioButtonItem(title: "Captura", color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "camera.fill", iconOnly: false, width: 88, kind: .customScript, script: "#!/bin/zsh\nopen -a Screenshot\n"))
+        if macShortcuts.contains("WhatsApp") {
+            var wa = StudioButtonItem(title: "WhatsApp", color: RGBAColor(r: 0.49, g: 0.91, b: 0.67), sfSymbol: "bolt.fill", iconOnly: false, width: 96, kind: .macShortcut, targetValue: "WhatsApp")
+            wa.rebuildScriptFromShortcut(); btns.append(wa)
+        }
+        btns.append(StudioButtonItem(title: "Bloquear", color: RGBAColor(r: 1.0, g: 0.54, b: 0.50), sfSymbol: "lock.fill", iconOnly: false, width: 88, kind: .customScript, script: "#builtin:lock"))
+        return TouchBarProfile(name: "Reuniones", sfSymbol: "video.fill", buttons: btns)
+    }
+
+    private func makeWindowsDevProfile() -> TouchBarProfile {
+        var left = StudioButtonItem(title: "Izq", color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "rectangle.lefthalf.filled", iconOnly: false, width: 64, kind: .windowAction, targetValue: WindowSnapAction.leftHalf.rawValue)
+        left.rebuildScriptFromShortcut()
+        var right = StudioButtonItem(title: "Der", color: RGBAColor(r: 0.69, g: 0.66, b: 1.0), sfSymbol: "rectangle.righthalf.filled", iconOnly: false, width: 64, kind: .windowAction, targetValue: WindowSnapAction.rightHalf.rawValue)
+        right.rebuildScriptFromShortcut()
+        var maxW = StudioButtonItem(title: "Max", color: RGBAColor(r: 0.49, g: 0.91, b: 0.67), sfSymbol: "rectangle.fill", iconOnly: false, width: 64, kind: .windowAction, targetValue: WindowSnapAction.maximize.rawValue)
+        maxW.rebuildScriptFromShortcut()
+        var center = StudioButtonItem(title: "Centro", color: RGBAColor(r: 1.0, g: 0.81, b: 0.44), sfSymbol: "rectangle.center.inset.filled", iconOnly: false, width: 76, kind: .windowAction, targetValue: WindowSnapAction.center.rawValue)
+        center.rebuildScriptFromShortcut()
+        let ipBtn = StudioButtonItem(title: "Copiar IP", color: RGBAColor(r: 0.96, g: 0.96, b: 0.98), sfSymbol: "network", iconOnly: false, width: 92, kind: .customScript, script: """
+#!/bin/zsh
+IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "Sin IP")
+printf "%s" "$IP" | pbcopy
+osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 1 of argv) with title "IP Local"' -e 'end run'
+""")
+        return TouchBarProfile(name: "Ventanas", sfSymbol: "macwindow.on.rectangle", buttons: [left, right, maxW, center, ipBtn])
+    }
+
+    func cycleNextProfile() {
+        guard !profiles.isEmpty else { return }
+        activeProfileIndex = (activeProfileIndex + 1) % profiles.count
+        selectedID = currentButtons.first?.id
+        syncLiveBar(forceRePresent: true)
+        statusMessage = "Perfil activo: \(activeProfile?.name ?? "")"
+    }
+
+    func selectProfile(_ idx: Int) {
+        guard profiles.indices.contains(idx) else { return }
+        activeProfileIndex = idx
+        selectedID = currentButtons.first?.id
+        syncLiveBar(forceRePresent: true)
+        statusMessage = "Perfil activo: \(profiles[idx].name)"
+    }
+
+    func addProfile() {
+        let p = TouchBarProfile(name: "Perfil \(profiles.count + 1)", sfSymbol: "star.fill", buttons: [])
+        profiles.append(p)
+        activeProfileIndex = profiles.count - 1
+        selectedID = nil
+        isEditingProfile = true
+        selectedTab = 0
+        syncLiveBar(forceRePresent: true)
+    }
+
+    func duplicateActiveProfile() {
+        guard let cur = activeProfile else { return }
+        let clonedButtons = cur.buttons.map { b -> StudioButtonItem in
+            var copy = b
+            copy.id = UUID()
+            return copy
+        }
+        let dup = TouchBarProfile(
+            name: "\(cur.name) 2",
+            sfSymbol: cur.sfSymbol,
+            buttons: clonedButtons,
+            customIconBase64: cur.customIconBase64,
+            useCustomColor: cur.useCustomColor,
+            color: cur.color,
+            iconOnly: cur.iconOnly,
+            width: cur.width
+        )
+        profiles.insert(dup, at: activeProfileIndex + 1)
+        activeProfileIndex += 1
+        selectedID = currentButtons.first?.id
+        syncLiveBar(forceRePresent: true)
+        statusMessage = "Perfil duplicado: «\(dup.name)»"
+    }
+
+    func moveActiveProfile(direction: Int) {
+        let target = activeProfileIndex + direction
+        guard profiles.indices.contains(activeProfileIndex), profiles.indices.contains(target) else { return }
+        profiles.swapAt(activeProfileIndex, target)
+        activeProfileIndex = target
+        syncLiveBar(forceRePresent: true)
+    }
+
+    func pickProfileAppIcon() {
+        guard profiles.indices.contains(activeProfileIndex) else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true; panel.canChooseDirectories = false
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.application]
+        if panel.runModal() == .OK, let url = panel.url {
+            profiles[activeProfileIndex].customIconData = IconHelper.pngData(from: NSWorkspace.shared.icon(forFile: url.path), pixels: 64)
+            syncLiveBar()
+        }
+    }
+
+    func pickProfileImageIcon() {
+        guard profiles.indices.contains(activeProfileIndex) else { return }
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true; panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.png, .jpeg, .icns, .tiff, .image]
+        if panel.runModal() == .OK, let url = panel.url, let img = NSImage(contentsOf: url) {
+            profiles[activeProfileIndex].customIconData = IconHelper.pngData(from: img, pixels: 64)
+            syncLiveBar()
+        }
+    }
+
+    func openAccessibilitySettings() {
+        let opts = [kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String: true] as CFDictionary
+        _ = AXIsProcessTrustedWithOptions(opts)
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
+    }
+
+    func confirmDeleteActiveProfile() {
+        guard profiles.count > 1, let p = activeProfile else { return }
+        let alert = NSAlert()
+        alert.messageText = "¿Eliminar el perfil «\(p.name)»?"
+        alert.informativeText = "Se eliminarán los botones configurados en este perfil."
+        alert.addButton(withTitle: "Eliminar")
+        alert.addButton(withTitle: "Cancelar")
+        alert.alertStyle = .warning
+        if alert.runModal() == .alertFirstButtonReturn {
+            deleteActiveProfile()
+        }
+    }
+
+    func deleteActiveProfile() {
+        guard profiles.count > 1, profiles.indices.contains(activeProfileIndex) else { return }
+        profiles.remove(at: activeProfileIndex)
+        activeProfileIndex = max(0, activeProfileIndex - 1)
+        selectedID = currentButtons.first?.id
+        syncLiveBar(forceRePresent: true)
+    }
+
+    func setLaunchAtLogin(_ enabled: Bool) {
+        launchAtLogin = enabled
+        let agentsDir = launchAgentURL.deletingLastPathComponent()
+        try? FileManager.default.createDirectory(at: agentsDir, withIntermediateDirectories: true)
+        if enabled {
+            let execPath = Bundle.main.executablePath ?? "/Applications/TouchBar Studio.app/Contents/MacOS/TouchBarStudio"
+            let plist: [String: Any] = [
+                "Label": "com.cristian.touchbar-studio",
+                "ProgramArguments": [execPath, "--background"],
+                "RunAtLoad": true,
+                "KeepAlive": false
+            ]
+            if let data = try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0) {
+                try? data.write(to: launchAgentURL)
+            }
+            statusMessage = "Inicio automático activado (arrancará en segundo plano con macOS)"
+        } else {
+            try? FileManager.default.removeItem(at: launchAgentURL)
+            statusMessage = "Inicio automático desactivado"
+        }
+    }
+
+    func exportConfigJSON() {
+        let panel = NSSavePanel()
+        panel.nameFieldStringValue = "TouchBarStudio-Backup.json"
+        panel.allowedContentTypes = [.json]
+        if panel.runModal() == .OK, let url = panel.url {
+            saveConfigImmediate()
+            if let data = try? Data(contentsOf: configURL) {
+                try? data.write(to: url)
+                statusMessage = "Configuración exportada a \(url.lastPathComponent)"
+            }
+        }
+    }
+
+    func importConfigJSON() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        if panel.runModal() == .OK, let url = panel.url,
+           let data = try? Data(contentsOf: url),
+           let decoded = try? JSONDecoder().decode(StudioConfigV3.self, from: data),
+           !decoded.profiles.isEmpty {
+            try? data.write(to: configURL)
+            loadConfig()
+            syncLiveBar(forceRePresent: true)
+            statusMessage = "Configuración importada desde \(url.lastPathComponent)"
+        }
+    }
+
+    func saveConfigImmediate() {
+        let cfg = StudioConfigV3(
+            profiles: profiles,
+            activeProfileIndex: activeProfileIndex,
+            barTheme: barTheme,
+            keepControlStripOnRight: keepControlStripOnRight,
+            showProfileSwitcher: showProfileSwitcher,
+            showLiveMic: rightWidgets.contains(where: { $0.kind == .mic && $0.enabled }),
+            showLivePomodoro: rightWidgets.contains(where: { $0.kind == .pomodoro && $0.enabled }),
+            showLiveCPU: rightWidgets.contains(where: { $0.kind == .cpu && $0.enabled }),
+            showLiveMedia: rightWidgets.contains(where: { $0.kind == .media && $0.enabled }),
+            showSliders: rightWidgets.contains(where: { ($0.kind == .volume || $0.kind == .brightness) && $0.enabled }),
+            showLiveBattery: rightWidgets.contains(where: { $0.kind == .battery && $0.enabled }),
+            showLiveClock: rightWidgets.contains(where: { $0.kind == .clock && $0.enabled }),
+            liveBarEnabled: liveBarEnabled,
+            appAppearance: appAppearance,
+            rightWidgets: rightWidgets,
+            idleConfig: idleConfig,
+            touchBarBrightness: touchBarBrightness,
+            miniApps: miniApps,
+            clockFormat: clockFormat
+        )
+        if let data = try? JSONEncoder().encode(cfg) {
+            try? data.write(to: configURL)
+        }
+    }
+
+    func scheduleSave() {
+        saveWorkItem?.cancel()
+        let item = DispatchWorkItem { [weak self] in
+            Task { @MainActor in self?.saveConfigImmediate() }
+        }
+        saveWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: item)
+    }
+
+    func syncLiveBar(forceRePresent: Bool = false) {
+        scheduleSave()
+        LiveTouchBarEngine.shared.sync(from: self, forceRePresent: forceRePresent)
+        statusMessage = liveBarEnabled
+            ? "Touch Bar activa · Perfil «\(activeProfile?.name ?? "")» (\(barTheme.rawValue))"
+            : "Barra personalizada en pausa (usando Touch Bar de macOS)"
+    }
+
+    func executeButton(_ item: StudioButtonItem) {
+        statusMessage = "Ejecutado: «\(item.title)»"
+
+        // Built-in zero-permission screen lock
+        if item.script.trimmingCharacters(in: .whitespacesAndNewlines) == "#builtin:lock" || item.title.lowercased().contains("bloquear") {
+            SystemTouchBarBridge.lockScreenNow()
+            return
+        }
+
+        // Built-in 1-tap universal Spanish+English autocorrect (works in Electron/Antigravity/Chrome)
+        if item.script.trimmingCharacters(in: .whitespacesAndNewlines) == "#builtin:autocorrect" {
+            if !AXIsProcessTrusted() {
+                statusMessage = "Falta permiso de Accesibilidad — actívalo en la pestaña Sistema"
+                openAccessibilitySettings()
+                return
+            }
+            AutocorrectHelper.runOnFocusedField { [weak self] msg in
+                self?.statusMessage = msg
+            }
+            return
+        }
+
+        // Built-in zero-permission Screenshot app launch
+        if item.script.contains("open -a Screenshot") {
+            NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app"), configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
+            return
+        }
+
+        // Check Accessibility before running window snap or hotkeys
+        if item.kind == .windowAction || item.kind == .hotkey {
+            accessibilityGranted = AXIsProcessTrusted()
+            if !accessibilityGranted {
+                statusMessage = "Falta permiso de Accesibilidad — actívalo en Reposo, Tema y Sistema"
+                openAccessibilitySettings()
+                return
+            }
+        }
+
+        switch item.kind {
+        case .windowAction:
+            let snap = WindowSnapAction(rawValue: item.targetValue) ?? .leftHalf
+            statusMessage = WindowSnapHelper.snapFrontmostWindow(snap)
+            return
+        case .hotkey:
+            if WindowSnapHelper.postHotkey(key: item.hotkeyKey, cmd: item.hotkeyCmd, shift: item.hotkeyShift, opt: item.hotkeyOpt, ctrl: item.hotkeyCtrl) {
+                return
+            }
+        case .app:
+            let appName = item.targetValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !appName.isEmpty {
+                let candidates = appName.hasPrefix("/") ? [appName] : [
+                    "/Applications/\(appName).app", "/System/Applications/\(appName).app",
+                    "/System/Applications/Utilities/\(appName).app",
+                    FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Applications/\(appName).app").path
+                ]
+                if let path = candidates.first(where: { FileManager.default.fileExists(atPath: $0) }) {
+                    let cfg = NSWorkspace.OpenConfiguration(); cfg.activates = true
+                    NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: path), configuration: cfg, completionHandler: nil)
+                    return
+                }
+            }
+        case .fileOrFolder:
+            let path = item.targetValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !path.isEmpty { NSWorkspace.shared.open(URL(fileURLWithPath: path)); return }
+        case .webURL:
+            var u = item.targetValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !u.isEmpty {
+                if !u.contains("://") { u = "https://" + u }
+                if let url = URL(string: u) { NSWorkspace.shared.open(url); return }
+            }
+        default: break
+        }
+        var copy = item
+        if copy.kind != .customScript { copy.rebuildScriptFromShortcut() }
+        let script = copy.script
+        DispatchQueue.global(qos: .userInitiated).async {
+            let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/zsh"); p.arguments = ["-c", script]; try? p.run()
+        }
+    }
+
+    func addAppButton(appName: String, compact: Bool = true) {
+        var b = StudioButtonItem(
+            title: appName, color: RGBAColor(r: 0.96, g: 0.96, b: 0.98), sfSymbol: "app.badge",
+            customIconBase64: IconHelper.appIconPNG(appNameOrPath: appName)?.base64EncodedString(),
+            iconOnly: compact, width: compact ? 44 : 100, kind: .app, targetValue: appName
+        )
+        b.rebuildScriptFromShortcut()
+        currentButtons.append(b)
+        selectedID = b.id
+        syncLiveBar()
+    }
+
+    func addAutocorrectButton() {
+        let b = StudioButtonItem(
+            title: "Corregir",
+            color: RGBAColor(r: 0.69, g: 0.66, b: 1.0),
+            sfSymbol: "textformat.abc.dottedunderline",
+            iconOnly: false,
+            width: 84,
+            kind: .customScript,
+            script: "#builtin:autocorrect"
+        )
+        currentButtons.append(b)
+        selectedID = b.id
+        syncLiveBar()
+    }
+
+    func addShortcut(kind: ShortcutKind) {
+        var item: StudioButtonItem
+        switch kind {
+        case .app:
+            addAppButton(appName: installedApps.contains("Safari") ? "Safari" : (installedApps.first ?? "Finder"), compact: true)
+            return
+        case .fileOrFolder:
+            let dl = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads").path
+            item = StudioButtonItem(title: "Descargas", color: RGBAColor(r: 0.49, g: 0.91, b: 0.67), sfSymbol: "folder.fill", iconOnly: false, width: 96, kind: .fileOrFolder, targetValue: dl)
+            item.rebuildScriptFromShortcut()
+        case .webURL:
+            item = StudioButtonItem(title: "YouTube", color: RGBAColor(r: 1.0, g: 0.54, b: 0.50), sfSymbol: "globe", iconOnly: false, width: 92, kind: .webURL, targetValue: "https://youtube.com")
+            item.rebuildScriptFromShortcut()
+        case .hotkey:
+            item = StudioButtonItem(title: "⌘C", color: RGBAColor(r: 1.0, g: 0.81, b: 0.44), sfSymbol: "keyboard", iconOnly: false, width: 62, kind: .hotkey, hotkeyKey: "c", hotkeyCmd: true)
+            item.rebuildScriptFromShortcut()
+        case .windowAction:
+            item = StudioButtonItem(title: "Mitad Izq", color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: WindowSnapAction.leftHalf.sfSymbol, iconOnly: false, width: 88, kind: .windowAction, targetValue: WindowSnapAction.leftHalf.rawValue)
+            item.rebuildScriptFromShortcut()
+        case .macShortcut:
+            let sc = macShortcuts.first ?? "WhatsApp"
+            item = StudioButtonItem(title: sc, color: RGBAColor(r: 0.69, g: 0.66, b: 1.0), sfSymbol: "bolt.fill", iconOnly: false, width: 96, kind: .macShortcut, targetValue: sc)
+            item.rebuildScriptFromShortcut()
+        case .customScript:
+            item = StudioButtonItem(title: "Acción", color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "terminal.fill", iconOnly: false, width: 88, kind: .customScript, script: "#!/bin/zsh\nosascript -e 'display notification \"Listo\" with title \"TouchBar Studio\"'\n")
+        }
+        currentButtons.append(item)
+        selectedID = item.id
+        syncLiveBar()
+    }
+
+    func pickFileOrApp(for id: UUID, appsOnly: Bool) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true; panel.canChooseDirectories = !appsOnly
+        if appsOnly { panel.directoryURL = URL(fileURLWithPath: "/Applications"); panel.allowedContentTypes = [.application] }
+        if panel.runModal() == .OK, let url = panel.url,
+           let idx = currentButtons.firstIndex(where: { $0.id == id }) {
+            if appsOnly {
+                let name = url.deletingPathExtension().lastPathComponent
+                currentButtons[idx].kind = .app; currentButtons[idx].targetValue = name; currentButtons[idx].title = name
+            } else {
+                currentButtons[idx].kind = .fileOrFolder; currentButtons[idx].targetValue = url.path; currentButtons[idx].title = url.lastPathComponent
+            }
+            currentButtons[idx].customIconData = IconHelper.pngData(from: NSWorkspace.shared.icon(forFile: url.path), pixels: 64)
+            currentButtons[idx].rebuildScriptFromShortcut()
+            syncLiveBar()
+        }
+    }
+
+    func pickAppIconOnly(for id: UUID) {
+        let panel = NSOpenPanel(); panel.canChooseFiles = true; panel.canChooseDirectories = false
+        panel.directoryURL = URL(fileURLWithPath: "/Applications"); panel.allowedContentTypes = [.application]
+        if panel.runModal() == .OK, let url = panel.url, let idx = currentButtons.firstIndex(where: { $0.id == id }) {
+            currentButtons[idx].customIconData = IconHelper.pngData(from: NSWorkspace.shared.icon(forFile: url.path), pixels: 64)
+            syncLiveBar()
+        }
+    }
+
+    func pickCustomImageIcon(for id: UUID) {
+        let panel = NSOpenPanel(); panel.canChooseFiles = true; panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.png, .jpeg, .icns, .tiff, .image]
+        if panel.runModal() == .OK, let url = panel.url, let img = NSImage(contentsOf: url),
+           let idx = currentButtons.firstIndex(where: { $0.id == id }) {
+            currentButtons[idx].customIconData = IconHelper.pngData(from: img, pixels: 64)
+            syncLiveBar()
+        }
+    }
+
+    func moveButtons(from source: IndexSet, to destination: Int) {
+        currentButtons.move(fromOffsets: source, toOffset: destination)
+        syncLiveBar()
+    }
+
+    func moveButton(id: UUID, direction: Int) {
+        guard let idx = currentButtons.firstIndex(where: { $0.id == id }) else { return }
+        let target = idx + direction
+        guard target >= 0 && target < currentButtons.count else { return }
+        currentButtons.swapAt(idx, target)
+        syncLiveBar()
+    }
+
+    func deleteButton(id: UUID) {
+        currentButtons.removeAll { $0.id == id }
+        selectedID = currentButtons.first?.id
+        syncLiveBar()
+    }
+
+    func applyPalette(_ colors: [RGBAColor], surface: TouchBarSurfaceTheme? = nil) {
+        if let s = surface { barTheme = s }
+        for i in currentButtons.indices { currentButtons[i].color = colors[i % colors.count] }
+        syncLiveBar()
+    }
+
+    // MARK: - Right-Side Management
+
+    func addRightWidget(kind: RightWidgetKind) {
+        var item = RightWidgetItem.makeDefault(kind, enabled: true)
+        if kind == .pinnedApp {
+            let app = installedApps.contains("Safari") ? "Safari" : (installedApps.first ?? "Finder")
+            item.targetValue = app
+            item.customTitle = app
+            item.customIconData = IconHelper.appIconPNG(appNameOrPath: app)
+        } else if kind == .pinnedScript {
+            item.customTitle = "Acción"
+            item.script = "#!/bin/zsh\nosascript -e 'display notification \"Listo\" with title \"TouchBar Studio\"'\n"
+        }
+        // Insert before .close if present so Close stays at the far right by default
+        if kind != .close, let closeIdx = rightWidgets.firstIndex(where: { $0.kind == .close }) {
+            rightWidgets.insert(item, at: closeIdx)
+        } else {
+            rightWidgets.append(item)
+        }
+        selectedRightID = item.id
+        syncLiveBar()
+    }
+
+    func moveRightWidgets(from source: IndexSet, to destination: Int) {
+        rightWidgets.move(fromOffsets: source, toOffset: destination)
+        syncLiveBar()
+    }
+
+    func moveRightWidget(id: UUID, direction: Int) {
+        guard let idx = rightWidgets.firstIndex(where: { $0.id == id }) else { return }
+        let target = idx + direction
+        guard target >= 0 && target < rightWidgets.count else { return }
+        rightWidgets.swapAt(idx, target)
+        syncLiveBar()
+    }
+
+    func deleteRightWidget(id: UUID) {
+        rightWidgets.removeAll { $0.id == id }
+        selectedRightID = rightWidgets.first?.id
+        syncLiveBar()
+    }
+
+    func resetRightWidgetsDefault() {
+        rightWidgets = makeMigratedRightWidgets(media: false, cpu: false, pomo: false, mic: true, sliders: true, battery: true, clock: true)
+        selectedRightID = rightWidgets.first?.id
+        syncLiveBar(forceRePresent: true)
+        statusMessage = "Barra derecha restaurada a valores por defecto"
+    }
+
+    func pickAppForRightWidget(id: UUID) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true; panel.canChooseDirectories = false
+        panel.directoryURL = URL(fileURLWithPath: "/Applications")
+        panel.allowedContentTypes = [.application]
+        if panel.runModal() == .OK, let url = panel.url,
+           let idx = rightWidgets.firstIndex(where: { $0.id == id }) {
+            let name = url.deletingPathExtension().lastPathComponent
+            rightWidgets[idx].targetValue = name
+            rightWidgets[idx].customTitle = name
+            rightWidgets[idx].customIconData = IconHelper.pngData(from: NSWorkspace.shared.icon(forFile: url.path), pixels: 64)
+            syncLiveBar()
+        }
+    }
+
+    func pickImageIconForRightWidget(id: UUID) {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true; panel.canChooseDirectories = false
+        panel.allowedContentTypes = [.png, .jpeg, .icns, .tiff, .image]
+        if panel.runModal() == .OK, let url = panel.url, let img = NSImage(contentsOf: url),
+           let idx = rightWidgets.firstIndex(where: { $0.id == id }) {
+            rightWidgets[idx].customIconData = IconHelper.pngData(from: img, pixels: 64)
+            syncLiveBar()
+        }
+    }
+
+    func toggleIdlePreview() {
+        isPreviewingIdle.toggle()
+        if isPreviewingIdle {
+            liveBarEnabled = true
+            LiveTouchBarEngine.shared.enterIdleMode(preview: true)
+        } else {
+            LiveTouchBarEngine.shared.exitIdleMode()
+        }
+    }
+
+    // MARK: - Mini-Apps Engine (Pomodoro Pro, Caffeine, Stopwatch, Clipboard, Mini To-Do, Weather)
+
+    func isRightWidgetEnabled(_ kind: RightWidgetKind) -> Bool {
+        rightWidgets.contains(where: { $0.kind == kind && $0.enabled })
+    }
+
+    func setRightWidgetEnabled(_ kind: RightWidgetKind, _ enabled: Bool) {
+        if let idx = rightWidgets.firstIndex(where: { $0.kind == kind }) {
+            rightWidgets[idx].enabled = enabled
+        } else if enabled {
+            addRightWidget(kind: kind)
+            return
+        }
+        syncLiveBar()
+    }
+
+    func playSystemSound(_ name: String) {
+        guard name != "Sin sonido", !name.isEmpty else { return }
+        if let s = NSSound(named: NSSound.Name(name)) {
+            s.play()
+        } else {
+            NSSound.beep()
+        }
+    }
+
+    private func todayKey() -> String {
+        let f = DateFormatter(); f.dateFormat = "yyyy-MM-dd"; return f.string(from: Date())
+    }
+
+    private func resetDailyPomoCountIfNeeded() {
+        let today = todayKey()
+        if miniApps.pomoLastDate != today {
+            miniApps.pomoLastDate = today
+            miniApps.pomoCompletedToday = 0
+        }
+    }
+
+    func formattedPomo() -> String {
+        let m = max(0, pomoSecondsLeft) / 60
+        let s = max(0, pomoSecondsLeft) % 60
+        return String(format: "%02d:%02d", m, s)
+    }
+
+    func pomoToggleStartPause() {
+        if pomoFlashTicksLeft > 0 {
+            pomoFlashTicksLeft = 0
+            pomoAlertFlash = false
+        }
+        if pomoRunning {
+            pomoRunning = false
+            statusMessage = "Pomodoro en pausa (\(formattedPomo()))"
+        } else {
+            if pomoSecondsLeft <= 0 {
+                pomoSecondsLeft = (pomoIsBreak ? miniApps.pomoBreakMinutes : miniApps.pomoWorkMinutes) * 60
+            }
+            pomoRunning = true
+            statusMessage = pomoIsBreak ? "Descanso iniciado (\(formattedPomo()))" : "Pomodoro en foco (\(formattedPomo()))"
+        }
+        LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
+    }
+
+    func pomoReset() {
+        pomoRunning = false
+        pomoFlashTicksLeft = 0
+        pomoAlertFlash = false
+        pomoSecondsLeft = max(1, pomoIsBreak ? miniApps.pomoBreakMinutes : miniApps.pomoWorkMinutes) * 60
+        statusMessage = "Pomodoro reiniciado (\(formattedPomo()))"
+        LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
+    }
+
+    func pomoSwitchPhase() {
+        pomoRunning = false
+        pomoFlashTicksLeft = 0
+        pomoAlertFlash = false
+        pomoIsBreak.toggle()
+        pomoSecondsLeft = max(1, pomoIsBreak ? miniApps.pomoBreakMinutes : miniApps.pomoWorkMinutes) * 60
+        statusMessage = pomoIsBreak ? "Modo Descanso (\(miniApps.pomoBreakMinutes) min)" : "Modo Trabajo (\(miniApps.pomoWorkMinutes) min)"
+        LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
+    }
+
+    func toggleCaffeine() {
+        if caffeineActive {
+            stopCaffeine()
+            statusMessage = "Cafeína desactivada (reposo normal de macOS)"
+        } else {
+            startCaffeine()
+        }
+        LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
+    }
+
+    private func startCaffeine() {
+        stopCaffeine()
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/caffeinate")
+        if miniApps.caffeineDurationMinutes > 0 {
+            let secs = miniApps.caffeineDurationMinutes * 60
+            p.arguments = ["-di", "-t", "\(secs)"]
+            caffeineEndsAt = Date().addingTimeInterval(TimeInterval(secs))
+            statusMessage = "Mac despierto por \(miniApps.caffeineDurationMinutes) min ☕"
+        } else {
+            p.arguments = ["-di"]
+            caffeineEndsAt = nil
+            statusMessage = "Mac despierto indefinidamente ☕"
+        }
+        do {
+            try p.run()
+            caffeineProcess = p
+            caffeineActive = true
+        } catch {
+            caffeineActive = false
+            statusMessage = "No se pudo iniciar caffeinate"
+        }
+    }
+
+    func stopCaffeine() {
+        if let p = caffeineProcess, p.isRunning {
+            p.terminate()
+        }
+        caffeineProcess = nil
+        caffeineActive = false
+        caffeineEndsAt = nil
+    }
+
+    func formattedCaffeineRemaining() -> String {
+        guard caffeineActive else { return "Inactivo" }
+        guard let end = caffeineEndsAt else { return "Activo (sin límite)" }
+        let rem = max(0, Int(end.timeIntervalSinceNow))
+        let m = rem / 60
+        let s = rem % 60
+        return String(format: "Activo (%02d:%02d)", m, s)
+    }
+
+    func formattedStopwatch() -> String {
+        let h = stopwatchSeconds / 3600
+        let m = (stopwatchSeconds % 3600) / 60
+        let s = stopwatchSeconds % 60
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%02d:%02d", m, s)
+    }
+
+    func stopwatchToggle() {
+        stopwatchRunning.toggle()
+        statusMessage = stopwatchRunning ? "Cronómetro en marcha" : "Cronómetro en pausa (\(formattedStopwatch()))"
+        LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
+    }
+
+    func stopwatchLap() {
+        stopwatchLaps.insert("#\(stopwatchLaps.count + 1)  ·  \(formattedStopwatch())", at: 0)
+        if stopwatchLaps.count > 8 { stopwatchLaps.removeLast() }
+    }
+
+    func stopwatchReset() {
+        stopwatchRunning = false
+        stopwatchSeconds = 0
+        stopwatchLaps.removeAll()
+        LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
+    }
+
+    func pollClipboardIfNeeded() {
+        guard miniApps.clipboardHistoryEnabled else { return }
+        let pb = NSPasteboard.general
+        if pb.changeCount == lastObservedPasteboardCount && !clipboardHistory.isEmpty { return }
+        lastObservedPasteboardCount = pb.changeCount
+        guard let str = pb.string(forType: .string) else { return }
+        let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty, trimmed.count <= 4000 else { return }
+        clipboardHistory.removeAll { $0.text == str }
+        clipboardHistory.insert(ClipboardEntry(text: str), at: 0)
+        if clipboardHistory.count > 16 { clipboardHistory.removeLast() }
+    }
+
+    func copyClipboardEntry(_ text: String, andPaste: Bool) {
+        let pb = NSPasteboard.general
+        pb.clearContents()
+        pb.setString(text, forType: .string)
+        lastObservedPasteboardCount = pb.changeCount
+        clipboardHistory.removeAll { $0.text == text }
+        clipboardHistory.insert(ClipboardEntry(text: text), at: 0)
+        if andPaste && AXIsProcessTrusted() {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
+                _ = WindowSnapHelper.postHotkey(key: "v", cmd: true, shift: false, opt: false, ctrl: false)
+            }
+            statusMessage = "Pegado desde el historial del portapapeles"
+        } else {
+            statusMessage = "Copiado al portapapeles"
+        }
+    }
+
+    func clearClipboardHistory() {
+        clipboardHistory.removeAll()
+        statusMessage = "Historial del portapapeles limpiado"
+    }
+
+    func addTodo() {
+        let t = newTodoText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty else { return }
+        miniApps.todos.insert(TodoItem(title: t), at: 0)
+        newTodoText = ""
+        scheduleSave()
+        LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
+    }
+
+    func toggleTodo(id: UUID) {
+        guard let idx = miniApps.todos.firstIndex(where: { $0.id == id }) else { return }
+        miniApps.todos[idx].done.toggle()
+        scheduleSave()
+        LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
+    }
+
+    func deleteTodo(id: UUID) {
+        miniApps.todos.removeAll { $0.id == id }
+        scheduleSave()
+        LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
+    }
+
+    func clearCompletedTodos() {
+        miniApps.todos.removeAll { $0.done }
+        scheduleSave()
+        LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
+    }
+
+    func topActiveTodoTitle() -> String {
+        let pending = miniApps.todos.filter { !$0.done }
+        guard let first = pending.first else { return "Sin tareas" }
+        let t = first.title
+        return t.count > 13 ? String(t.prefix(12)) + "…" : t
+    }
+
+    func refreshWeather(notifyStatus: Bool = false) {
+        let city = miniApps.weatherCity.trimmingCharacters(in: .whitespacesAndNewlines)
+        let useF = miniApps.weatherUseFahrenheit
+        let encoded = city.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        let unitFlag = useF ? "&u" : "&m"
+        let urlStr = "https://wttr.in/\(encoded)?format=%l%7C%t%7C%C\(unitFlag)"
+        guard let url = URL(string: urlStr) else { return }
+
+        Task {
+            var req = URLRequest(url: url)
+            req.timeoutInterval = 8
+            req.setValue("curl/8.0", forHTTPHeaderField: "User-Agent")
+            if let (data, _) = try? await URLSession.shared.data(for: req),
+               let raw = String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines),
+               raw.contains("|") {
+                let parts = raw.components(separatedBy: "|")
+                if parts.count >= 3 {
+                    let loc = parts[0].components(separatedBy: ",").first?.trimmingCharacters(in: .whitespaces) ?? parts[0]
+                    let temp = parts[1].replacingOccurrences(of: "+", with: "").replacingOccurrences(of: "C", with: "").replacingOccurrences(of: "F", with: "").trimmingCharacters(in: .whitespaces)
+                    let cond = parts[2].trimmingCharacters(in: .whitespaces)
+                    let lower = cond.lowercased()
+                    let sym: String
+                    if lower.contains("thunder") || lower.contains("storm") { sym = "cloud.bolt.rain.fill" }
+                    else if lower.contains("rain") || lower.contains("drizzle") || lower.contains("shower") { sym = "cloud.rain.fill" }
+                    else if lower.contains("snow") || lower.contains("sleet") { sym = "snowflake" }
+                    else if lower.contains("fog") || lower.contains("mist") || lower.contains("haze") { sym = "cloud.fog.fill" }
+                    else if lower.contains("partly") || lower.contains("patchy") { sym = "cloud.sun.fill" }
+                    else if lower.contains("cloud") || lower.contains("overcast") { sym = "cloud.fill" }
+                    else { sym = "sun.max.fill" }
+
+                    self.weatherLocation = loc
+                    self.weatherTemp = temp.isEmpty ? "--°" : temp
+                    self.weatherCondition = cond
+                    self.weatherSymbol = sym
+                    if notifyStatus {
+                        self.statusMessage = "Clima en \(loc): \(self.weatherTemp) · \(cond)"
+                    }
+                    LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
+                }
+            }
+        }
+    }
+
+    func tickOneSecond() -> Bool {
+        var needsBarRefresh = false
+
+        // 1. Pomodoro Pro countdown & flash alert
+        if pomoFlashTicksLeft > 0 {
+            pomoFlashTicksLeft -= 1
+            pomoAlertFlash = (pomoFlashTicksLeft % 2 == 1)
+            if pomoFlashTicksLeft == 0 { pomoAlertFlash = false }
+            needsBarRefresh = true
+        }
+        if pomoRunning {
+            if pomoSecondsLeft > 0 {
+                pomoSecondsLeft -= 1
+                needsBarRefresh = true
+            } else {
+                pomoRunning = false
+                pomoFlashTicksLeft = 8
+                pomoAlertFlash = true
+                playSystemSound(miniApps.pomoSoundName)
+
+                let finishedWork = !pomoIsBreak
+                if finishedWork {
+                    resetDailyPomoCountIfNeeded()
+                    miniApps.pomoCompletedToday += 1
+                    scheduleSave()
+                }
+                let notifTitle = finishedWork ? "Pomodoro completado" : "Descanso terminado"
+                let notifBody = finishedWork ? "¡Excelente foco! Tómate \(miniApps.pomoBreakMinutes) min de descanso." : "¡Listo para otra sesión de \(miniApps.pomoWorkMinutes) min!"
+                DispatchQueue.global(qos: .utility).async {
+                    let p = Process()
+                    p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
+                    p.arguments = ["-e", "display notification \"\(notifBody)\" with title \"\(notifTitle)\""]
+                    try? p.run()
+                }
+                if miniApps.pomoAutoBreak {
+                    pomoIsBreak.toggle()
+                }
+                pomoSecondsLeft = max(1, pomoIsBreak ? miniApps.pomoBreakMinutes : miniApps.pomoWorkMinutes) * 60
+                statusMessage = notifTitle
+                needsBarRefresh = true
+            }
+        }
+
+        // 2. Stopwatch tick
+        if stopwatchRunning {
+            stopwatchSeconds += 1
+            needsBarRefresh = true
+        }
+
+        // 3. Caffeine timer expiration check
+        if caffeineActive {
+            if let end = caffeineEndsAt, Date() >= end {
+                stopCaffeine()
+                statusMessage = "Temporizador de Cafeína finalizado"
+                needsBarRefresh = true
+            } else if let p = caffeineProcess, !p.isRunning {
+                stopCaffeine()
+                needsBarRefresh = true
+            }
+        }
+
+        // 4. Lightweight clipboard history monitor
+        pollClipboardIfNeeded()
+
+        // 5. Auto-refresh weather every 20 minutes (1200 ticks)
+        weatherTickCounter += 1
+        if weatherTickCounter >= 1200 {
+            weatherTickCounter = 0
+            refreshWeather()
+        }
+
+        return needsBarRefresh
+    }
+}
+

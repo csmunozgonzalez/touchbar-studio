@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (c) 2026 Cristian Stiven Muñoz González
+
+import SwiftUI
+import AppKit
+import ApplicationServices
+
+// MARK: - AppDelegate
+
+@MainActor
+final class AppDelegate: NSObject, NSApplicationDelegate {
+    let store = TouchBarStore()
+    var mainWindow: NSWindow?
+    var statusItem: NSStatusItem?
+    var activityToken: NSObjectProtocol?
+
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        let startHidden = CommandLine.arguments.contains("--background")
+        NSApp.setActivationPolicy(startHidden ? .accessory : .regular)
+
+        activityToken = ProcessInfo.processInfo.beginActivity(
+            options: [.userInitiatedAllowingIdleSystemSleep, .latencyCritical],
+            reason: "Keep TouchBar Studio responsive"
+        )
+        setupWakeAndUnlockObservers()
+        setupMenuBar()
+        if !startHidden { openEditorWindow() }
+        store.syncLiveBar(forceRePresent: true)
+    }
+
+    private func setupWakeAndUnlockObservers() {
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        wsCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { _ in
+            Task { @MainActor in LiveTouchBarEngine.shared.setDisplayAsleep(true) }
+        }
+        for name in [NSWorkspace.didWakeNotification, NSWorkspace.screensDidWakeNotification] {
+            wsCenter.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                    Task { @MainActor in
+                        LiveTouchBarEngine.shared.setDisplayAsleep(false)
+                        self?.store.syncLiveBar(forceRePresent: true)
+                    }
+                }
+            }
+        }
+        DistributedNotificationCenter.default().addObserver(
+            forName: Notification.Name("com.apple.screenIsUnlocked"), object: nil, queue: .main
+        ) { [weak self] _ in
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
+                Task { @MainActor in
+                    LiveTouchBarEngine.shared.setDisplayAsleep(false)
+                    self?.store.syncLiveBar(forceRePresent: true)
+                }
+            }
+        }
+    }
+
+    func applicationDidBecomeActive(_ notification: Notification) {
+        store.accessibilityGranted = AXIsProcessTrusted()
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag { openEditorWindow() }
+        return true
+    }
+
+    private func setupMenuBar() {
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
+        item.button?.image = NSImage(systemSymbolName: "slider.horizontal.below.rectangle", accessibilityDescription: "TouchBar Studio")
+        let menu = NSMenu()
+        menu.addItem(NSMenuItem(title: "Abrir editor TouchBar Studio", action: #selector(openEditorWindow), keyEquivalent: "o"))
+        menu.addItem(NSMenuItem(title: "Cambiar al siguiente perfil", action: #selector(nextProfile), keyEquivalent: "p"))
+        menu.addItem(NSMenuItem(title: "Activar / Pausar Touch Bar", action: #selector(toggleBar), keyEquivalent: "t"))
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: "Salir de TouchBar Studio", action: #selector(quitApp), keyEquivalent: "q"))
+        item.menu = menu
+        statusItem = item
+    }
+
+    @objc func openEditorWindow() {
+        NSApp.setActivationPolicy(.regular)
+        if let win = mainWindow {
+            win.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+            return
+        }
+        let vis = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 760)
+        let w = min(920, vis.width - 70)
+        let h = min(650, vis.height - 50)
+        let win = NSWindow(
+            contentRect: NSRect(x: vis.midX - w / 2, y: vis.midY - h / 2, width: w, height: h),
+            styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
+            backing: .buffered, defer: false
+        )
+        win.minSize = NSSize(width: 780, height: 540)
+        win.title = "TouchBar Studio"
+        win.titleVisibility = .hidden
+        win.titlebarAppearsTransparent = true
+        win.isMovableByWindowBackground = true
+        win.isReleasedWhenClosed = false
+        win.contentView = NSHostingView(rootView: ContentView(store: store))
+        win.makeKeyAndOrderFront(nil)
+        NSApp.activate(ignoringOtherApps: true)
+        mainWindow = win
+    }
+
+    @objc private func nextProfile() { store.cycleNextProfile() }
+
+    @objc private func toggleBar() {
+        store.liveBarEnabled.toggle()
+        store.syncLiveBar(forceRePresent: true)
+    }
+
+    @objc private func quitApp() {
+        store.stopCaffeine()
+        LiveTouchBarEngine.shared.dismiss()
+        NSApp.terminate(nil)
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        store.stopCaffeine()
+    }
+}
+
+@main
+struct TouchBarStudioMain {
+    static func main() {
+        let app = NSApplication.shared
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.run()
+    }
+}

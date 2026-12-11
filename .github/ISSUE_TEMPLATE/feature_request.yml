@@ -1,0 +1,20 @@
+name: Proponer una mejora (Feature Request)
+description: Sugiere una nueva función, mini-app o mejora visual para TouchBar Studio.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: summary
+    attributes:
+      label: ¿Qué te gustaría añadir o mejorar?
+      description: Describe la idea y el problema que resuelve.
+    validations:
+      required: true
+
+  - type: textarea
+    id: design
+    attributes:
+      label: Cómo imaginas que funcione en la Touch Bar / app
+      placeholder: "Ej. Al tocar el botón X en la barra derecha, mostrar..."
+    validations:
+      required: false

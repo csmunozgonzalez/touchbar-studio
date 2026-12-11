@@ -1,0 +1,46 @@
+name: Reportar un error (Bug Report)
+description: Informa sobre un problema o comportamiento inesperado en TouchBar Studio.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: Descripción del problema
+      description: Explica claramente qué ocurrió y qué esperabas que pasara.
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Pasos para reproducir
+      placeholder: |
+        1. Abrir TouchBar Studio
+        2. Ir a la pestaña '...'
+        3. Tocar '...'
+    validations:
+      required: true
+
+  - type: input
+    id: macos
+    attributes:
+      label: Versión de macOS y modelo de MacBook Pro
+      placeholder: "Ej. macOS 15.2 · MacBook Pro 13\" M1 (2020)"
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Versión de TouchBar Studio
+      placeholder: "Ej. v1.0.0"
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: permissions
+    attributes:
+      label: Permisos activos
+      options:
+        - label: Permiso de Accesibilidad activado en Configuración del Sistema
