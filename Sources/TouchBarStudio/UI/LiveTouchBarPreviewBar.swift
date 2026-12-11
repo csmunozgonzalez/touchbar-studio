@@ -24,7 +24,7 @@ struct LiveTouchBarPreviewBar: View {
                             .fill(store.liveBarEnabled ? Color.green : Color.secondary.opacity(0.4))
                             .frame(width: 7, height: 7)
                             .shadow(color: store.liveBarEnabled ? Color.green.opacity(0.6) : .clear, radius: 3)
-                        Text(store.liveBarEnabled ? "Touch Bar en vivo" : "En pausa")
+                        Text(store.liveBarEnabled ? L10n.t("Live Touch Bar", "Touch Bar en vivo") : L10n.t("Paused", "En pausa"))
                             .font(.system(size: 11, weight: .semibold))
                             .foregroundStyle(.secondary)
                     }
@@ -68,7 +68,7 @@ struct LiveTouchBarPreviewBar: View {
                                     .background(Color.primary.opacity(0.06), in: Circle())
                             }
                             .buttonStyle(PremiumPressStyle())
-                            .help("Crear nuevo perfil")
+                            .help(L10n.t("Create new profile", "Crear nuevo perfil"))
                         }
                     }
 
@@ -80,7 +80,7 @@ struct LiveTouchBarPreviewBar: View {
                         HStack(spacing: 4) {
                             Image(systemName: store.isPreviewingIdle ? "stop.fill" : "sparkles")
                                 .font(.system(size: 10, weight: .semibold))
-                            Text(store.isPreviewingIdle ? "Salir reposo" : "Probar reposo")
+                            Text(store.isPreviewingIdle ? L10n.t("Exit Idle", "Salir reposo") : L10n.t("Preview Idle", "Probar reposo"))
                                 .font(.system(size: 10.5, weight: .semibold))
                         }
                         .padding(.horizontal, 9).padding(.vertical, 4)
@@ -89,7 +89,7 @@ struct LiveTouchBarPreviewBar: View {
                     }
                     .buttonStyle(PremiumPressStyle())
 
-                    Toggle("Activa", isOn: Binding(
+                    Toggle(L10n.t("Active", "Activa"), isOn: Binding(
                         get: { store.liveBarEnabled },
                         set: { store.liveBarEnabled = $0; store.syncLiveBar(forceRePresent: true) }
                     ))
@@ -145,7 +145,7 @@ struct LiveTouchBarPreviewBar: View {
                                         .background(StudioKeycapSurface(baseColor: pCol.swiftColor, isLightColor: pCol.prefersDarkText, isSelected: isSel))
                                     }
                                     .buttonStyle(PremiumPressStyle(scale: 0.95))
-                                    .help("Clic para personalizar este perfil")
+                                    .help(L10n.t("Click to customize this profile", "Clic para personalizar este perfil"))
                                 }
 
                                 ForEach(store.currentButtons.filter { $0.enabled }) { item in
@@ -248,7 +248,7 @@ struct LiveTouchBarPreviewBar: View {
         let fg: Color = isLightBg ? Color.black.opacity(0.88) : .white
         let previewText: String? = {
             switch w.kind {
-            case .media: return w.iconOnly ? nil : "Música"
+            case .media: return w.iconOnly ? nil : L10n.t("Music", "Música")
             case .cpu: return "14%"
             case .pomodoro: return store.formattedPomo()
             case .caffeine, .clipboard: return nil

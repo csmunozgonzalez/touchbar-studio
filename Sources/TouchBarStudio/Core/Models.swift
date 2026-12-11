@@ -38,20 +38,22 @@ struct RGBAColor: Codable, Equatable, Hashable {
         return RGBAColor(r: Double(ns.redComponent), g: Double(ns.greenComponent), b: Double(ns.blueComponent), a: Double(ns.alphaComponent))
     }
 
-    static let presets: [(String, RGBAColor)] = [
-        ("Azul Cielo", RGBAColor(r: 0.39, g: 0.76, b: 1.0)),
-        ("Menta", RGBAColor(r: 0.49, g: 0.91, b: 0.67)),
-        ("Coral", RGBAColor(r: 1.0, g: 0.54, b: 0.50)),
-        ("Ámbar", RGBAColor(r: 1.0, g: 0.81, b: 0.44)),
-        ("Lavanda", RGBAColor(r: 0.69, g: 0.66, b: 1.0)),
-        ("Blanco", RGBAColor(r: 0.96, g: 0.96, b: 0.98)),
-        ("Gris Claro", RGBAColor(r: 0.84, g: 0.85, b: 0.88)),
-        ("Grafito", RGBAColor(r: 0.22, g: 0.22, b: 0.24)),
-        ("Azul", RGBAColor(r: 0.0, g: 0.48, b: 1.0)),
-        ("Verde", RGBAColor(r: 0.20, g: 0.78, b: 0.35)),
-        ("Naranja", RGBAColor(r: 1.0, g: 0.58, b: 0.15)),
-        ("Púrpura", RGBAColor(r: 0.69, g: 0.32, b: 0.87))
-    ]
+    static var presets: [(String, RGBAColor)] {
+        [
+            (L10n.t("Sky Blue", "Azul Cielo"), RGBAColor(r: 0.39, g: 0.76, b: 1.0)),
+            (L10n.t("Mint", "Menta"), RGBAColor(r: 0.49, g: 0.91, b: 0.67)),
+            (L10n.t("Coral", "Coral"), RGBAColor(r: 1.0, g: 0.54, b: 0.50)),
+            (L10n.t("Amber", "Ámbar"), RGBAColor(r: 1.0, g: 0.81, b: 0.44)),
+            (L10n.t("Lavender", "Lavanda"), RGBAColor(r: 0.69, g: 0.66, b: 1.0)),
+            (L10n.t("White", "Blanco"), RGBAColor(r: 0.96, g: 0.96, b: 0.98)),
+            (L10n.t("Light Gray", "Gris Claro"), RGBAColor(r: 0.84, g: 0.85, b: 0.88)),
+            (L10n.t("Graphite", "Grafito"), RGBAColor(r: 0.22, g: 0.22, b: 0.24)),
+            (L10n.t("Blue", "Azul"), RGBAColor(r: 0.0, g: 0.48, b: 1.0)),
+            (L10n.t("Green", "Verde"), RGBAColor(r: 0.20, g: 0.78, b: 0.35)),
+            (L10n.t("Orange", "Naranja"), RGBAColor(r: 1.0, g: 0.58, b: 0.15)),
+            (L10n.t("Purple", "Púrpura"), RGBAColor(r: 0.69, g: 0.32, b: 0.87))
+        ]
+    }
 }
 
 enum ShortcutKind: String, Codable, CaseIterable, Identifiable {
@@ -66,13 +68,13 @@ enum ShortcutKind: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .app: return "Aplicación"
-        case .fileOrFolder: return "Carpeta / Archivo"
-        case .webURL: return "Página Web (URL)"
-        case .hotkey: return "Atajo de Teclado"
-        case .windowAction: return "Gestión de Ventana"
-        case .macShortcut: return "Atajo de macOS"
-        case .customScript: return "Script (zsh)"
+        case .app: return L10n.t("Application", "Aplicación")
+        case .fileOrFolder: return L10n.t("File / Folder", "Carpeta / Archivo")
+        case .webURL: return L10n.t("Web Page (URL)", "Página Web (URL)")
+        case .hotkey: return L10n.t("Keyboard Shortcut", "Atajo de Teclado")
+        case .windowAction: return L10n.t("Window Management", "Gestión de Ventana")
+        case .macShortcut: return L10n.t("macOS Shortcut", "Atajo de macOS")
+        case .customScript: return L10n.t("Shell Script (zsh)", "Script (zsh)")
         }
     }
 }
@@ -87,11 +89,11 @@ enum WindowSnapAction: String, Codable, CaseIterable, Identifiable {
     var id: String { rawValue }
     var label: String {
         switch self {
-        case .leftHalf: return "Mitad Izquierda"
-        case .rightHalf: return "Mitad Derecha"
-        case .maximize: return "Maximizar (Toda la pantalla)"
-        case .center: return "Centrar (78%)"
-        case .fullScreen: return "Pantalla completa (macOS)"
+        case .leftHalf: return L10n.t("Left Half", "Mitad Izquierda")
+        case .rightHalf: return L10n.t("Right Half", "Mitad Derecha")
+        case .maximize: return L10n.t("Maximize (Full Screen Area)", "Maximizar (Toda la pantalla)")
+        case .center: return L10n.t("Center (78%)", "Centrar (78%)")
+        case .fullScreen: return L10n.t("Full Screen (macOS)", "Pantalla completa (macOS)")
         }
     }
     var sfSymbol: String {
@@ -111,6 +113,13 @@ enum TouchBarSurfaceTheme: String, Codable, CaseIterable, Identifiable {
     case frosted = "Gris Suave"
 
     var id: String { rawValue }
+    var localizedName: String {
+        switch self {
+        case .light: return L10n.t("Light Mode", "Modo Claro")
+        case .oled: return L10n.t("OLED Black", "Negro OLED")
+        case .frosted: return L10n.t("Soft Gray", "Gris Suave")
+        }
+    }
     var stripNSColor: NSColor {
         switch self {
         case .light: return NSColor(srgbRed: 0.91, green: 0.92, blue: 0.94, alpha: 1.0)
@@ -127,6 +136,13 @@ enum AppAppearanceMode: String, Codable, CaseIterable, Identifiable {
     case dark = "Oscuro"
     case system = "Sistema"
     var id: String { rawValue }
+    var localizedName: String {
+        switch self {
+        case .light: return L10n.t("Light", "Claro")
+        case .dark: return L10n.t("Dark", "Oscuro")
+        case .system: return L10n.t("System", "Sistema")
+        }
+    }
 }
 
 struct StudioButtonItem: Identifiable, Codable, Equatable {
@@ -307,25 +323,25 @@ enum RightWidgetKind: String, Codable, CaseIterable, Identifiable {
 
     var defaultLabel: String {
         switch self {
-        case .media: return "Música"
-        case .cpu: return "Monitor CPU"
+        case .media: return L10n.t("Music", "Música")
+        case .cpu: return L10n.t("CPU Monitor", "Monitor CPU")
         case .pomodoro: return "Pomodoro"
-        case .caffeine: return "Cafeína"
-        case .stopwatch: return "Cronómetro"
-        case .clipboard: return "Portapapeles"
-        case .todo: return "Mini Tareas"
-        case .weather: return "Clima"
-        case .mic: return "Micrófono"
-        case .volume: return "Volumen"
-        case .brightness: return "Brillo"
-        case .battery: return "Batería"
-        case .clock: return "Reloj"
-        case .autocorrect: return "Corregir"
-        case .screenshot: return "Captura"
-        case .lock: return "Bloquear"
-        case .pinnedApp: return "App fija"
-        case .pinnedScript: return "Script fijo"
-        case .close: return "Ocultar (✕)"
+        case .caffeine: return L10n.t("Caffeine", "Cafeína")
+        case .stopwatch: return L10n.t("Stopwatch", "Cronómetro")
+        case .clipboard: return L10n.t("Clipboard", "Portapapeles")
+        case .todo: return L10n.t("Mini To-Do", "Mini Tareas")
+        case .weather: return L10n.t("Weather", "Clima")
+        case .mic: return L10n.t("Microphone", "Micrófono")
+        case .volume: return L10n.t("Volume", "Volumen")
+        case .brightness: return L10n.t("Brightness", "Brillo")
+        case .battery: return L10n.t("Battery", "Batería")
+        case .clock: return L10n.t("Clock", "Reloj")
+        case .autocorrect: return L10n.t("Spell Check", "Corregir")
+        case .screenshot: return L10n.t("Screenshot", "Captura")
+        case .lock: return L10n.t("Lock Screen", "Bloquear")
+        case .pinnedApp: return L10n.t("Pinned App", "App fija")
+        case .pinnedScript: return L10n.t("Pinned Script", "Script fijo")
+        case .close: return L10n.t("Hide (✕)", "Ocultar (✕)")
         }
     }
 
@@ -393,12 +409,12 @@ enum RightWidgetKind: String, Codable, CaseIterable, Identifiable {
 
     var compactToggleLabel: String {
         switch self {
-        case .clock: return "Solo hora (sin ícono)"
-        case .battery: return "Solo ícono de batería"
-        case .media: return "Solo ícono Play/Pausa"
-        case .todo: return "Solo ícono de tareas"
-        case .weather: return "Solo temperatura"
-        default: return "Solo ícono"
+        case .clock: return L10n.t("Time only (no icon)", "Solo hora (sin ícono)")
+        case .battery: return L10n.t("Battery icon only", "Solo ícono de batería")
+        case .media: return L10n.t("Play/Pause icon only", "Solo ícono Play/Pausa")
+        case .todo: return L10n.t("Tasks icon only", "Solo ícono de tareas")
+        case .weather: return L10n.t("Temperature only", "Solo temperatura")
+        default: return L10n.t("Icon only", "Solo ícono")
         }
     }
 
@@ -462,6 +478,16 @@ enum IdleAnimationStyle: String, Codable, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
+    var localizedName: String {
+        switch self {
+        case .aurora: return L10n.t("Fluid Aurora", "Aurora Fluida")
+        case .waves: return L10n.t("Neon Waves", "Olas de Neón")
+        case .stars: return L10n.t("Particles", "Partículas")
+        case .pulse: return L10n.t("Equalizer", "Ecualizador")
+        case .zenClock: return L10n.t("Zen Clock", "Reloj Zen")
+        }
+    }
+
     var sfSymbol: String {
         switch self {
         case .aurora: return "sparkles"
@@ -481,6 +507,16 @@ enum IdleColorPalette: String, Codable, CaseIterable, Identifiable {
     case minimal = "Minimalista"
 
     var id: String { rawValue }
+
+    var localizedName: String {
+        switch self {
+        case .pastel: return L10n.t("Light Pastel", "Pastel Claro")
+        case .ocean: return L10n.t("Ocean", "Océano")
+        case .sunset: return L10n.t("Sunset", "Atardecer")
+        case .neon: return L10n.t("OLED Neon", "Neón OLED")
+        case .minimal: return L10n.t("Minimal", "Minimalista")
+        }
+    }
 
     var isLightBackground: Bool { self == .pastel }
 
@@ -570,6 +606,13 @@ struct MiniAppsConfig: Codable, Equatable {
     var todos: [TodoItem] = []
 
     static let soundChoices: [String] = ["Glass", "Hero", "Ping", "Submarine", "Funk", "Pop", "Purr", "Sin sonido"]
+
+    static func soundDisplayName(_ choice: String) -> String {
+        if choice == "Sin sonido" {
+            return L10n.t("Silent", "Sin sonido")
+        }
+        return choice
+    }
 }
 
 enum ClockFormatOption: String, Codable, CaseIterable, Identifiable {
@@ -581,6 +624,17 @@ enum ClockFormatOption: String, Codable, CaseIterable, Identifiable {
     case day12 = "Día + 12h (Jue 7:30 PM)"
 
     var id: String { rawValue }
+
+    var localizedName: String {
+        switch self {
+        case .h24: return "24h (19:30)"
+        case .h24Sec: return L10n.t("24h + sec (19:30:45)", "24h + seg (19:30:45)")
+        case .h12: return "12h AM/PM (7:30 PM)"
+        case .h12Compact: return L10n.t("12h compact (7:30)", "12h compacto (7:30)")
+        case .day24: return L10n.t("Day + 24h (Thu 19:30)", "Día + 24h (Jue 19:30)")
+        case .day12: return L10n.t("Day + 12h (Thu 7:30 PM)", "Día + 12h (Jue 7:30 PM)")
+        }
+    }
 
     var recommendedWidth: Double {
         switch self {
@@ -610,12 +664,12 @@ enum ClockFormatOption: String, Codable, CaseIterable, Identifiable {
             timeFmt.dateFormat = "h:mm"
             return timeFmt.string(from: date)
         case .day24:
-            let dayFmt = DateFormatter(); dayFmt.locale = Locale(identifier: "es_ES"); dayFmt.dateFormat = "EEE"
+            let dayFmt = DateFormatter(); dayFmt.locale = L10n.locale; dayFmt.dateFormat = "EEE"
             let d = dayFmt.string(from: date).replacingOccurrences(of: ".", with: "").capitalized
             timeFmt.dateFormat = "HH:mm"
             return "\(d) \(timeFmt.string(from: date))"
         case .day12:
-            let dayFmt = DateFormatter(); dayFmt.locale = Locale(identifier: "es_ES"); dayFmt.dateFormat = "EEE"
+            let dayFmt = DateFormatter(); dayFmt.locale = L10n.locale; dayFmt.dateFormat = "EEE"
             let d = dayFmt.string(from: date).replacingOccurrences(of: ".", with: "").capitalized
             timeFmt.dateFormat = "h:mm a"
             return "\(d) \(timeFmt.string(from: date))"
@@ -643,6 +697,7 @@ struct StudioConfigV3: Codable {
     var touchBarBrightness: Double? = nil
     var miniApps: MiniAppsConfig? = nil
     var clockFormat: ClockFormatOption? = nil
+    var appLanguage: AppLanguage? = nil
 }
 
 // Legacy v2 config for automatic lossless migration

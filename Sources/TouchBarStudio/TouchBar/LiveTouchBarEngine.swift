@@ -58,7 +58,7 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
     private var pomoRunning: Bool = false
     private var pomoSecondsLeft: Int = 25 * 60
     private var lastCPUString: String = "--%"
-    private var lastMediaInfo: (playing: Bool, title: String) = (false, "Música")
+    private var lastMediaInfo: (playing: Bool, title: String) = (false, L10n.t("Music", "Música"))
     private var lastBatteryInfo: (percent: Int, charging: Bool, text: String) = (75, false, "—")
     private var lastClockText: String = "00:00"
 
@@ -173,7 +173,7 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
         touchBar?.defaultItemIdentifiers = ids
         liveItemsSignature = ids.map { $0.rawValue }
         if preview {
-            store.statusMessage = "Vista previa de animación de reposo activa (toca la Touch Bar para salir)"
+            store.statusMessage = L10n.t("Idle animation preview active (tap Touch Bar to exit)", "Vista previa de animación de reposo activa (toca la Touch Bar para salir)")
         }
     }
 
@@ -191,12 +191,15 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
         liveItemsSignature = ids.map { $0.rawValue }
         refreshWidgetsUI(store: store)
         if wasPreview {
-            store.statusMessage = "Touch Bar activa · Perfil «\(store.activeProfile?.name ?? "")»"
+            store.statusMessage = L10n.t("Touch Bar live · Profile “\(store.activeProfile?.name ?? "")”", "Touch Bar activa · Perfil «\(store.activeProfile?.name ?? "")»")
         }
     }
 
     func sync(from store: TouchBarStore, forceRePresent: Bool = false) {
         self.store = store
+        if !lastMediaInfo.playing {
+            lastMediaInfo = (false, L10n.t("Music", "Música"))
+        }
         setupTrayToggle()
 
         if !store.liveBarEnabled {
@@ -337,7 +340,7 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
         if identifier == profileBtnID {
             let item = NSCustomTouchBarItem(identifier: identifier)
             let model = store.activeProfile?.buttonModel(barTheme: store.barTheme) ?? StudioButtonItem(
-                title: "Perfil",
+                title: L10n.t("Profile", "Perfil"),
                 color: store.barTheme.isLight ? RGBAColor(r: 0.85, g: 0.89, b: 0.98) : RGBAColor(r: 0.24, g: 0.28, b: 0.38),
                 sfSymbol: "square.stack.3d.up",
                 iconOnly: false,
@@ -363,14 +366,14 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
                 backBtn.heightAnchor.constraint(equalToConstant: 30)
             ])
             overlayBackBtn = backBtn
-            styleSymbolButton(backBtn, symbol: "chevron.left", text: "Volver", bg: pillBg, fg: pillFg, symSize: 12)
+            styleSymbolButton(backBtn, symbol: "chevron.left", text: L10n.t("Back", "Volver"), bg: pillBg, fg: pillFg, symSize: 12)
             item.view = backBtn
             return item
         }
 
         if identifier == volSliderID {
             let sliderItem = NSSliderTouchBarItem(identifier: identifier)
-            sliderItem.label = "Volumen"
+            sliderItem.label = L10n.t("Volume", "Volumen")
             sliderItem.slider.minValue = 0.0
             sliderItem.slider.maxValue = 1.0
             sliderItem.slider.doubleValue = Double(SystemTouchBarBridge.getCoreAudioOutputVolume())
@@ -441,7 +444,7 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
                 let preview = raw.count > 24 ? String(raw.prefix(23)) + "…" : raw
                 styleSymbolButton(btn, symbol: "doc.on.clipboard", text: preview, bg: pillBg, fg: pillFg, symSize: 11.5)
             } else {
-                styleSymbolButton(btn, symbol: "doc.on.clipboard", text: "Historial vacío", bg: pillBg, fg: pillFg, symSize: 11.5)
+                styleSymbolButton(btn, symbol: "doc.on.clipboard", text: L10n.t("Empty history", "Historial vacío"), bg: pillBg, fg: pillFg, symSize: 11.5)
             }
             item.view = btn
             return item
@@ -471,7 +474,7 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
                 let todoBg = NSColor(srgbRed: 0.49, green: 0.91, blue: 0.67, alpha: 1.0).oledDimmed(by: dim)
                 styleSymbolButton(btn, symbol: "circle", text: preview, bg: todoBg, fg: NSColor(white: 0.08, alpha: 0.96), symSize: 11.5)
             } else {
-                styleSymbolButton(btn, symbol: "checkmark.circle.fill", text: "¡Todo listo!", bg: pillBg, fg: pillFg, symSize: 12)
+                styleSymbolButton(btn, symbol: "checkmark.circle.fill", text: L10n.t("All done!", "¡Todo listo!"), bg: pillBg, fg: pillFg, symSize: 12)
             }
             item.view = btn
             return item
@@ -747,7 +750,7 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
             store.syncLiveBar(forceRePresent: true)
         case .autocorrect:
             if !AXIsProcessTrusted() {
-                store.statusMessage = "Falta permiso de Accesibilidad — actívalo en Reposo y Sistema"
+                store.statusMessage = L10n.t("Accessibility permission required — enable it in System", "Falta permiso de Accesibilidad — actívalo en Sistema")
                 store.openAccessibilitySettings()
                 return
             }
@@ -785,7 +788,9 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
         micIsMuted.toggle()
         if let store { refreshWidgetsUI(store: store) }
         let targetVol = micIsMuted ? 0 : 85
-        let msg = micIsMuted ? "Micrófono silenciado (0%)" : "Micrófono activo (85%)"
+        let msg = micIsMuted
+            ? L10n.t("Microphone muted (0%)", "Micrófono silenciado (0%)")
+            : L10n.t("Microphone active (85%)", "Micrófono activo (85%)")
         DispatchQueue.global(qos: .userInitiated).async {
             let p = Process()
             p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -866,19 +871,19 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
         let activeFg = NSColor.white.oledDimmed(by: max(0.32, dim))
 
         if let back = overlayBackBtn {
-            styleSymbolButton(back, symbol: "chevron.left", text: "Volver", bg: inactiveBg, fg: inactiveFg, symSize: 12)
+            styleSymbolButton(back, symbol: "chevron.left", text: L10n.t("Back", "Volver"), bg: inactiveBg, fg: inactiveFg, symSize: 12)
         }
         if let b = brtScreenBtn {
             let on = (brightnessTarget == .screen)
-            styleSymbolButton(b, symbol: "display", text: compactMode ? nil : "Pantalla", bg: on ? activeBg : inactiveBg, fg: on ? activeFg : inactiveFg, symSize: 12)
+            styleSymbolButton(b, symbol: "display", text: compactMode ? nil : L10n.t("Display", "Pantalla"), bg: on ? activeBg : inactiveBg, fg: on ? activeFg : inactiveFg, symSize: 12)
         }
         if let b = brtBarBtn {
             let on = (brightnessTarget == .touchBar)
-            styleSymbolButton(b, symbol: "sparkles", text: compactMode ? nil : "Barra", bg: on ? activeBg : inactiveBg, fg: on ? activeFg : inactiveFg, symSize: 12)
+            styleSymbolButton(b, symbol: "sparkles", text: compactMode ? nil : L10n.t("Bar", "Barra"), bg: on ? activeBg : inactiveBg, fg: on ? activeFg : inactiveFg, symSize: 12)
         }
         if let b = brtKbBtn {
             let on = (brightnessTarget == .keyboard)
-            styleSymbolButton(b, symbol: "keyboard", text: compactMode ? nil : "Teclado", bg: on ? activeBg : inactiveBg, fg: on ? activeFg : inactiveFg, symSize: 12)
+            styleSymbolButton(b, symbol: "keyboard", text: compactMode ? nil : L10n.t("Keyboard", "Teclado"), bg: on ? activeBg : inactiveBg, fg: on ? activeFg : inactiveFg, symSize: 12)
         }
     }
 
@@ -1197,9 +1202,9 @@ return "PAUSE|Música"
         let out = runOutput("/usr/bin/osascript", ["-e", script]).trimmingCharacters(in: .whitespacesAndNewlines)
         if out.hasPrefix("PLAY|") {
             let t = String(out.dropFirst(5)).trimmingCharacters(in: .whitespacesAndNewlines)
-            return (true, t.isEmpty ? "Reproduciendo" : t)
+            return (true, t.isEmpty ? L10n.t("Playing", "Reproduciendo") : t)
         }
-        return (false, "Música")
+        return (false, L10n.t("Music", "Música"))
     }
 
     nonisolated private static func runOutput(_ path: String, _ args: [String]) -> String {

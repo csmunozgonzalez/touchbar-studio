@@ -16,59 +16,62 @@ struct MiniAppsView: View {
                             Text(store.formattedPomo())
                                 .font(.system(size: 24, weight: .bold, design: .monospaced))
                                 .foregroundStyle(store.pomoRunning ? (store.pomoIsBreak ? .green : .red) : .primary)
-                            Text(store.pomoIsBreak ? "Descanso" : "Enfoque")
+                            Text(store.pomoIsBreak ? L10n.t("Break", "Descanso") : L10n.t("Focus", "Enfoque"))
                                 .font(.caption2.weight(.semibold))
                                 .padding(.horizontal, 6).padding(.vertical, 2)
                                 .background((store.pomoIsBreak ? Color.green : Color.red).opacity(0.15), in: Capsule())
                             Spacer()
-                            Text("Hoy: \(store.miniApps.pomoCompletedToday)")
+                            Text(L10n.t("Today: \(store.miniApps.pomoCompletedToday)", "Hoy: \(store.miniApps.pomoCompletedToday)"))
                                 .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
                         }
 
                         HStack(spacing: 6) {
                             Button { store.pomoToggleStartPause() } label: {
-                                Label(store.pomoRunning ? "Pausar" : "Iniciar", systemImage: store.pomoRunning ? "pause.fill" : "play.fill")
+                                Label(
+                                    store.pomoRunning ? L10n.t("Pause", "Pausar") : L10n.t("Start", "Iniciar"),
+                                    systemImage: store.pomoRunning ? "pause.fill" : "play.fill"
+                                )
                             }.buttonStyle(.borderedProminent).tint(store.pomoIsBreak ? .green : .red).controlSize(.small)
-                            Button("Reiniciar") { store.pomoReset() }.buttonStyle(.bordered).controlSize(.small)
-                            Button(store.pomoIsBreak ? "Ir a Foco" : "Ir a Descanso") { store.pomoSwitchPhase() }.buttonStyle(.bordered).controlSize(.small)
+                            Button(L10n.t("Reset", "Reiniciar")) { store.pomoReset() }.buttonStyle(.bordered).controlSize(.small)
+                            Button(store.pomoIsBreak ? L10n.t("Focus", "Ir a Foco") : L10n.t("Break", "Ir a Descanso")) { store.pomoSwitchPhase() }.buttonStyle(.bordered).controlSize(.small)
                         }
 
                         HStack(spacing: 8) {
-                            Picker("Trabajo:", selection: Binding(
+                            Picker(L10n.t("Work:", "Trabajo:"), selection: Binding(
                                 get: { store.miniApps.pomoWorkMinutes },
                                 set: { store.miniApps.pomoWorkMinutes = $0; if !store.pomoRunning && !store.pomoIsBreak { store.pomoSecondsLeft = $0 * 60 }; store.scheduleSave(); LiveTouchBarEngine.shared.refreshWidgetsUI(store: store) }
                             )) {
                                 ForEach([15, 20, 25, 30, 45, 50], id: \.self) { m in Text("\(m)m").tag(m) }
-                            }.controlSize(.small)
+                            }.controlSize(.small).id(store.appLanguage)
 
-                            Picker("Descanso:", selection: Binding(
+                            Picker(L10n.t("Break:", "Descanso:"), selection: Binding(
                                 get: { store.miniApps.pomoBreakMinutes },
                                 set: { store.miniApps.pomoBreakMinutes = $0; if !store.pomoRunning && store.pomoIsBreak { store.pomoSecondsLeft = $0 * 60 }; store.scheduleSave(); LiveTouchBarEngine.shared.refreshWidgetsUI(store: store) }
                             )) {
                                 ForEach([3, 5, 10, 15], id: \.self) { m in Text("\(m)m").tag(m) }
-                            }.controlSize(.small)
+                            }.controlSize(.small).id(store.appLanguage)
                         }
 
                         HStack(spacing: 6) {
-                            Picker("Alarma:", selection: Binding(
+                            Picker(L10n.t("Sound:", "Alarma:"), selection: Binding(
                                 get: { store.miniApps.pomoSoundName },
                                 set: { store.miniApps.pomoSoundName = $0; store.scheduleSave() }
                             )) {
-                                ForEach(MiniAppsConfig.soundChoices, id: \.self) { s in Text(s).tag(s) }
-                            }.controlSize(.small)
+                                ForEach(MiniAppsConfig.soundChoices, id: \.self) { s in Text(MiniAppsConfig.soundDisplayName(s)).tag(s) }
+                            }.controlSize(.small).id(store.appLanguage)
                             Button { store.playSystemSound(store.miniApps.pomoSoundName) } label: {
                                 Image(systemName: "speaker.wave.2.fill")
-                            }.buttonStyle(.bordered).controlSize(.small).help("Probar sonido")
+                            }.buttonStyle(.bordered).controlSize(.small).help(L10n.t("Test sound", "Probar sonido"))
                             Toggle("Auto", isOn: Binding(
                                 get: { store.miniApps.pomoAutoBreak },
                                 set: { store.miniApps.pomoAutoBreak = $0; store.scheduleSave() }
-                            )).toggleStyle(.checkbox).font(.caption2).help("Cambiar automáticamente a descanso al terminar")
+                            )).toggleStyle(.checkbox).font(.caption2).help(L10n.t("Automatically switch to break when finished", "Cambiar automáticamente a descanso al terminar"))
                         }
                     }
                 }
 
-                // 2. Cafeína (Mantener Mac despierto)
-                miniAppCard(title: "Cafeína (Despierto)", symbol: "cup.and.saucer.fill", tint: .orange, kind: .caffeine) {
+                // 2. Caffeine (Keep Mac Awake)
+                miniAppCard(title: L10n.t("Caffeine (Keep Awake)", "Cafeína (Despierto)"), symbol: "cup.and.saucer.fill", tint: .orange, kind: .caffeine) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Circle().fill(store.caffeineActive ? Color.orange : Color.secondary.opacity(0.35)).frame(width: 9, height: 9)
@@ -76,32 +79,32 @@ struct MiniAppsView: View {
                                 .font(.system(size: 13, weight: .semibold, design: .monospaced))
                             Spacer()
                             Button { store.toggleCaffeine() } label: {
-                                Text(store.caffeineActive ? "Desactivar" : "Activar ☕")
+                                Text(store.caffeineActive ? L10n.t("Disable", "Desactivar") : L10n.t("Enable ☕", "Activar ☕"))
                             }
                             .buttonStyle(.borderedProminent)
                             .tint(store.caffeineActive ? .orange : .accentColor)
                             .controlSize(.small)
                         }
 
-                        Picker("Duración:", selection: Binding(
+                        Picker(L10n.t("Duration:", "Duración:"), selection: Binding(
                             get: { store.miniApps.caffeineDurationMinutes },
                             set: { store.miniApps.caffeineDurationMinutes = $0; store.scheduleSave() }
                         )) {
-                            Text("Sin límite").tag(0)
+                            Text(L10n.t("Indefinite", "Sin límite")).tag(0)
                             Text("30 min").tag(30)
-                            Text("1 hora").tag(60)
-                            Text("2 horas").tag(120)
-                            Text("4 horas").tag(240)
+                            Text(L10n.t("1 hour", "1 hora")).tag(60)
+                            Text(L10n.t("2 hours", "2 horas")).tag(120)
+                            Text(L10n.t("4 hours", "4 horas")).tag(240)
                         }
-                        .controlSize(.small)
+                        .controlSize(.small).id(store.appLanguage)
 
-                        Text("Evita que tu Mac apague pantalla o entre en reposo usando caffeinate nativo. Al tocar ☕ en la Touch Bar se alterna en 1 toque.")
+                        Text(L10n.t("Prevents display sleep using native caffeinate. Tap ☕ on the Touch Bar to toggle in 1 tap.", "Evita que tu Mac apague pantalla o entre en reposo usando caffeinate nativo. Al tocar ☕ en la Touch Bar se alterna en 1 toque."))
                             .font(.caption2).foregroundStyle(.secondary)
                     }
                 }
 
-                // 3. Cronómetro en vivo
-                miniAppCard(title: "Cronómetro", symbol: "stopwatch", tint: .blue, kind: .stopwatch) {
+                // 3. Live Stopwatch
+                miniAppCard(title: L10n.t("Stopwatch", "Cronómetro"), symbol: "stopwatch", tint: .blue, kind: .stopwatch) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text(store.formattedStopwatch())
@@ -109,13 +112,16 @@ struct MiniAppsView: View {
                                 .foregroundStyle(store.stopwatchRunning ? .blue : .primary)
                             Spacer()
                             Button { store.stopwatchToggle() } label: {
-                                Label(store.stopwatchRunning ? "Pausar" : "Iniciar", systemImage: store.stopwatchRunning ? "pause.fill" : "play.fill")
+                                Label(
+                                    store.stopwatchRunning ? L10n.t("Pause", "Pausar") : L10n.t("Start", "Iniciar"),
+                                    systemImage: store.stopwatchRunning ? "pause.fill" : "play.fill"
+                                )
                             }.buttonStyle(.borderedProminent).tint(.blue).controlSize(.small)
-                            Button("Vuelta") { store.stopwatchLap() }.buttonStyle(.bordered).controlSize(.small).disabled(store.stopwatchSeconds == 0)
+                            Button(L10n.t("Lap", "Vuelta")) { store.stopwatchLap() }.buttonStyle(.bordered).controlSize(.small).disabled(store.stopwatchSeconds == 0)
                             Button("0") { store.stopwatchReset() }.buttonStyle(.bordered).controlSize(.small)
                         }
                         if store.stopwatchLaps.isEmpty {
-                            Text("Mide tareas o reuniones. 1 toque en la Touch Bar inicia o pausa el cronómetro.")
+                            Text(L10n.t("Time tasks or meetings. 1 tap on the Touch Bar starts or pauses the stopwatch.", "Mide tareas o reuniones. 1 toque en la Touch Bar inicia o pausa el cronómetro."))
                                 .font(.caption2).foregroundStyle(.secondary)
                         } else {
                             ScrollView {
@@ -129,13 +135,13 @@ struct MiniAppsView: View {
                     }
                 }
 
-                // 4. Clima en vivo
-                miniAppCard(title: "Clima en vivo", symbol: store.weatherSymbol, tint: .cyan, kind: .weather) {
+                // 4. Live Weather
+                miniAppCard(title: L10n.t("Live Weather", "Clima en vivo"), symbol: store.weatherSymbol, tint: .cyan, kind: .weather) {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack(spacing: 8) {
                             Image(systemName: store.weatherSymbol).font(.title2).foregroundStyle(.cyan)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text("\(store.weatherTemp)  ·  \(store.weatherLocation.isEmpty ? "Automático" : store.weatherLocation)")
+                                Text("\(store.weatherTemp)  ·  \(store.weatherLocation.isEmpty ? L10n.t("Auto", "Automático") : store.weatherLocation)")
                                     .font(.system(size: 13, weight: .bold))
                                 Text(store.weatherCondition).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                             }
@@ -146,7 +152,7 @@ struct MiniAppsView: View {
                         }
 
                         HStack(spacing: 6) {
-                            TextField("Ciudad (vacío = ubicación auto)", text: Binding(
+                            TextField(L10n.t("City (empty = auto location)", "Ciudad (vacío = ubicación auto)"), text: Binding(
                                 get: { store.miniApps.weatherCity },
                                 set: { store.miniApps.weatherCity = $0; store.scheduleSave() }
                             ))
@@ -161,18 +167,18 @@ struct MiniAppsView: View {
                     }
                 }
 
-                // 5. Mini Tareas
-                miniAppCard(title: "Mini Tareas", symbol: "checklist", tint: .green, kind: .todo) {
+                // 5. Mini To-Do
+                miniAppCard(title: L10n.t("Mini To-Do", "Mini Tareas"), symbol: "checklist", tint: .green, kind: .todo) {
                     VStack(alignment: .leading, spacing: 7) {
                         HStack(spacing: 6) {
-                            TextField("Nueva tarea prioritaria…", text: $store.newTodoText)
+                            TextField(L10n.t("New priority task…", "Nueva tarea prioritaria…"), text: $store.newTodoText)
                                 .textFieldStyle(.roundedBorder).font(.caption)
                                 .onSubmit { store.addTodo() }
-                            Button("Agregar") { store.addTodo() }.buttonStyle(.borderedProminent).tint(.green).controlSize(.small)
+                            Button(L10n.t("Add", "Agregar")) { store.addTodo() }.buttonStyle(.borderedProminent).tint(.green).controlSize(.small)
                         }
 
                         if store.miniApps.todos.isEmpty {
-                            Text("Agrega tareas aquí: verás tu pendiente principal en la Touch Bar y podrás tacharlas con 1 toque.")
+                            Text(L10n.t("Add tasks here: your top item appears on the Touch Bar and can be checked off in 1 tap.", "Agrega tareas aquí: verás tu pendiente principal en la Touch Bar y podrás tacharlas con 1 toque."))
                                 .font(.caption2).foregroundStyle(.secondary)
                         } else {
                             ScrollView {
@@ -193,28 +199,28 @@ struct MiniAppsView: View {
                                 }
                             }.frame(height: 82)
                             if store.miniApps.todos.contains(where: { $0.done }) {
-                                Button("Limpiar completadas") { store.clearCompletedTodos() }.font(.caption2).buttonStyle(.link)
+                                Button(L10n.t("Clear completed", "Limpiar completadas")) { store.clearCompletedTodos() }.font(.caption2).buttonStyle(.link)
                             }
                         }
                     }
                 }
 
-                // 6. Historial del Portapapeles
-                miniAppCard(title: "Portapapeles", symbol: "doc.on.clipboard", tint: .purple, kind: .clipboard) {
+                // 6. Clipboard History
+                miniAppCard(title: L10n.t("Clipboard", "Portapapeles"), symbol: "doc.on.clipboard", tint: .purple, kind: .clipboard) {
                     VStack(alignment: .leading, spacing: 7) {
                         HStack {
-                            Toggle("Guardar copias", isOn: Binding(
+                            Toggle(L10n.t("Save history", "Guardar copias"), isOn: Binding(
                                 get: { store.miniApps.clipboardHistoryEnabled },
                                 set: { store.miniApps.clipboardHistoryEnabled = $0; store.scheduleSave() }
                             )).toggleStyle(.switch).controlSize(.small).font(.caption2)
                             Spacer()
-                            Button("Limpiar") { store.clearClipboardHistory() }
+                            Button(L10n.t("Clear", "Limpiar")) { store.clearClipboardHistory() }
                                 .buttonStyle(.bordered).controlSize(.small)
                                 .disabled(store.clipboardHistory.isEmpty)
                         }
 
                         if store.clipboardHistory.isEmpty {
-                            Text("Copia cualquier texto y aparecerá aquí. Al tocar 📋 en la Touch Bar eliges y pegas tus últimas 4 copias al instante.")
+                            Text(L10n.t("Copy any text and it appears here. Tap 📋 on the Touch Bar to pick and paste your last 4 clips.", "Copia cualquier texto y aparecerá aquí. Al tocar 📋 en la Touch Bar eliges y pegas tus últimas 4 copias al instante."))
                                 .font(.caption2).foregroundStyle(.secondary)
                         } else {
                             ScrollView {
@@ -223,7 +229,7 @@ struct MiniAppsView: View {
                                         HStack(spacing: 6) {
                                             Text(entry.text.replacingOccurrences(of: "\n", with: " "))
                                                 .font(.caption2).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                                            Button("Copiar") { store.copyClipboardEntry(entry.text, andPaste: false) }
+                                            Button(L10n.t("Copy", "Copiar")) { store.copyClipboardEntry(entry.text, andPaste: false) }
                                                 .buttonStyle(.bordered).controlSize(.mini)
                                         }
                                     }

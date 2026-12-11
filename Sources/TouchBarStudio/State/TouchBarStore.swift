@@ -44,7 +44,7 @@ final class TouchBarStore: ObservableObject {
     @Published var newTodoText: String = ""
 
     @Published var weatherTemp: String = "--°"
-    @Published var weatherCondition: String = "Actualizando…"
+    @Published var weatherCondition: String = L10n.t("Updating…", "Actualizando…")
     @Published var weatherLocation: String = ""
     @Published var weatherSymbol: String = "cloud.sun.fill"
     private var weatherTickCounter: Int = 0
@@ -64,8 +64,11 @@ final class TouchBarStore: ObservableObject {
     @Published var accessibilityGranted: Bool = AXIsProcessTrusted()
 
     @Published var appAppearance: AppAppearanceMode = .light
+    @Published var appLanguage: AppLanguage = .system
     @Published var selectedTab: Int = 0
-    @Published var statusMessage: String = "TouchBar Studio 4.0 listo"
+    @Published var statusMessage: String = L10n.t("TouchBar Studio ready", "TouchBar Studio listo")
+
+    var onLanguageChanged: (() -> Void)?
 
     @Published var installedApps: [String] = []
     @Published var macShortcuts: [String] = []
@@ -153,6 +156,8 @@ final class TouchBarStore: ObservableObject {
                 showLiveClock = v3.showLiveClock
                 liveBarEnabled = v3.liveBarEnabled
                 appAppearance = v3.appAppearance
+                appLanguage = v3.appLanguage ?? .system
+                L10n.mode = appLanguage
                 if let rw = v3.rightWidgets, !rw.isEmpty {
                     rightWidgets = rw
                 } else {
@@ -170,11 +175,13 @@ final class TouchBarStore: ObservableObject {
                 pomoSecondsLeft = max(1, miniApps.pomoWorkMinutes) * 60
                 selectedID = currentButtons.first?.id
                 selectedRightID = rightWidgets.first?.id
+                statusMessage = L10n.t("TouchBar Studio ready", "TouchBar Studio listo")
+                weatherCondition = L10n.t("Updating…", "Actualizando…")
                 return
             }
-            // Migrate existing v2 buttons cleanly into Profile 1 ("Principal")!
+            // Migrate existing v2 buttons cleanly into Profile 1!
             if let v2 = try? JSONDecoder().decode(LegacyStudioConfigV2.self, from: data), !v2.buttons.isEmpty {
-                let p1 = TouchBarProfile(name: "Principal", sfSymbol: "sparkles", buttons: v2.buttons)
+                let p1 = TouchBarProfile(name: L10n.t("Main", "Principal"), sfSymbol: "sparkles", buttons: v2.buttons)
                 profiles = [p1, makeMeetingsProfile(), makeWindowsDevProfile()]
                 activeProfileIndex = 0
                 barTheme = v2.barTheme ?? .light
@@ -230,50 +237,73 @@ final class TouchBarStore: ObservableObject {
             var b = StudioButtonItem(title: "Antigravity", color: RGBAColor(r: 0.88, g: 0.95, b: 1.0), sfSymbol: "wand.and.stars", customIconBase64: IconHelper.appIconPNG(appNameOrPath: "Antigravity")?.base64EncodedString(), iconOnly: true, width: 44, kind: .app, targetValue: "Antigravity")
             b.rebuildScriptFromShortcut(); btns.append(b)
         }
-        btns.append(StudioButtonItem(title: "Sistema", color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "cpu", iconOnly: false, width: 88, kind: .customScript, script: """
+        let sysTitle = L10n.t("System", "Sistema")
+        let sysDialogTitle = L10n.t("System Status", "Estado del Sistema")
+        let openMonBtn = L10n.t("Open Monitor", "Abrir Monitor")
+        let closeBtn = L10n.t("Close", "Cerrar")
+        let freeRamLbl = L10n.t("Free RAM", "RAM libre")
+        let battLbl = L10n.t("Battery", "Batería")
+        let noIPLbl = L10n.t("No IP", "Sin IP")
+        let idleLbl = L10n.t("idle", "libre")
+        btns.append(StudioButtonItem(title: sysTitle, color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "cpu", iconOnly: false, width: 88, kind: .customScript, script: """
 #!/bin/zsh
-CPU=$(top -l 1 -n 0 | awk '/CPU usage/ {print $3 " usr, " $7 " libre"}')
+CPU=$(top -l 1 -n 0 | awk '/CPU usage/ {print $3 " usr, " $7 " \(idleLbl)"}')
 MEM=$(memory_pressure 2>/dev/null | awk -F': ' '/System-wide memory free percentage/ {print $2}')
 BATT=$(pmset -g batt | awk -F'\t' 'NR==2 {print $2}')
-IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "Sin IP")
-BTN=$(osascript - "CPU: ${CPU}\nRAM libre: ${MEM}\nBatería: ${BATT}\nIP: ${IP}" -e 'on run argv' -e 'set r to display dialog (item 1 of argv) with title "Estado del Sistema" buttons {"Abrir Monitor", "Cerrar"} default button "Cerrar" giving up after 18' -e 'return button returned of r' -e 'end run')
-[ "$BTN" = "Abrir Monitor" ] && open -a "Activity Monitor"
+IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "\(noIPLbl)")
+BTN=$(osascript - "CPU: ${CPU}\n\(freeRamLbl): ${MEM}\n\(battLbl): ${BATT}\nIP: ${IP}" -e 'on run argv' -e 'set r to display dialog (item 1 of argv) with title "\(sysDialogTitle)" buttons {"\(openMonBtn)", "\(closeBtn)"} default button "\(closeBtn)" giving up after 18' -e 'return button returned of r' -e 'end run')
+[ "$BTN" = "\(openMonBtn)" ] && open -a "Activity Monitor"
 """))
         btns.append(StudioButtonItem(title: "Terminal", color: RGBAColor(r: 0.49, g: 0.91, b: 0.67), sfSymbol: "terminal.fill", iconOnly: false, width: 88, kind: .app, targetValue: "Terminal"))
-        btns.append(StudioButtonItem(title: "Tema", color: RGBAColor(r: 1.0, g: 0.81, b: 0.44), sfSymbol: "circle.lefthalf.filled", iconOnly: true, width: 40, kind: .customScript, script: "#!/bin/zsh\nosascript -e 'tell application \"System Events\" to tell appearance preferences to set dark mode to not dark mode'\n"))
-        btns.append(StudioButtonItem(title: "Corregir", color: RGBAColor(r: 0.69, g: 0.66, b: 1.0), sfSymbol: "textformat.abc.dottedunderline", iconOnly: false, width: 84, kind: .customScript, script: "#builtin:autocorrect"))
-        return TouchBarProfile(name: "Principal", sfSymbol: "sparkles", buttons: btns)
+        btns.append(StudioButtonItem(title: L10n.t("Theme", "Tema"), color: RGBAColor(r: 1.0, g: 0.81, b: 0.44), sfSymbol: "circle.lefthalf.filled", iconOnly: true, width: 40, kind: .customScript, script: "#!/bin/zsh\nosascript -e 'tell application \"System Events\" to tell appearance preferences to set dark mode to not dark mode'\n"))
+        btns.append(StudioButtonItem(title: L10n.t("Spell", "Corregir"), color: RGBAColor(r: 0.69, g: 0.66, b: 1.0), sfSymbol: "textformat.abc.dottedunderline", iconOnly: false, width: 84, kind: .customScript, script: "#builtin:autocorrect"))
+        return TouchBarProfile(name: L10n.t("Main", "Principal"), sfSymbol: "sparkles", buttons: btns)
     }
 
     private func makeMeetingsProfile() -> TouchBarProfile {
         var btns: [StudioButtonItem] = []
-        var notes = StudioButtonItem(title: "Notas", color: RGBAColor(r: 1.0, g: 0.86, b: 0.48), sfSymbol: "note.text", customIconBase64: IconHelper.appIconPNG(appNameOrPath: "Notes")?.base64EncodedString(), iconOnly: false, width: 86, kind: .app, targetValue: "Notes")
+        var notes = StudioButtonItem(title: L10n.t("Notes", "Notas"), color: RGBAColor(r: 1.0, g: 0.86, b: 0.48), sfSymbol: "note.text", customIconBase64: IconHelper.appIconPNG(appNameOrPath: "Notes")?.base64EncodedString(), iconOnly: false, width: 86, kind: .app, targetValue: "Notes")
         notes.rebuildScriptFromShortcut(); btns.append(notes)
-        btns.append(StudioButtonItem(title: "Captura", color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "camera.fill", iconOnly: false, width: 88, kind: .customScript, script: "#!/bin/zsh\nopen -a Screenshot\n"))
+        btns.append(StudioButtonItem(title: L10n.t("Capture", "Captura"), color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "camera.fill", iconOnly: false, width: 88, kind: .customScript, script: "#!/bin/zsh\nopen -a Screenshot\n"))
         if macShortcuts.contains("WhatsApp") {
             var wa = StudioButtonItem(title: "WhatsApp", color: RGBAColor(r: 0.49, g: 0.91, b: 0.67), sfSymbol: "bolt.fill", iconOnly: false, width: 96, kind: .macShortcut, targetValue: "WhatsApp")
             wa.rebuildScriptFromShortcut(); btns.append(wa)
         }
-        btns.append(StudioButtonItem(title: "Bloquear", color: RGBAColor(r: 1.0, g: 0.54, b: 0.50), sfSymbol: "lock.fill", iconOnly: false, width: 88, kind: .customScript, script: "#builtin:lock"))
-        return TouchBarProfile(name: "Reuniones", sfSymbol: "video.fill", buttons: btns)
+        btns.append(StudioButtonItem(title: L10n.t("Lock", "Bloquear"), color: RGBAColor(r: 1.0, g: 0.54, b: 0.50), sfSymbol: "lock.fill", iconOnly: false, width: 88, kind: .customScript, script: "#builtin:lock"))
+        return TouchBarProfile(name: L10n.t("Meetings", "Reuniones"), sfSymbol: "video.fill", buttons: btns)
     }
 
     private func makeWindowsDevProfile() -> TouchBarProfile {
-        var left = StudioButtonItem(title: "Izq", color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "rectangle.lefthalf.filled", iconOnly: false, width: 64, kind: .windowAction, targetValue: WindowSnapAction.leftHalf.rawValue)
+        var left = StudioButtonItem(title: L10n.t("Left", "Izq"), color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "rectangle.lefthalf.filled", iconOnly: false, width: 64, kind: .windowAction, targetValue: WindowSnapAction.leftHalf.rawValue)
         left.rebuildScriptFromShortcut()
-        var right = StudioButtonItem(title: "Der", color: RGBAColor(r: 0.69, g: 0.66, b: 1.0), sfSymbol: "rectangle.righthalf.filled", iconOnly: false, width: 64, kind: .windowAction, targetValue: WindowSnapAction.rightHalf.rawValue)
+        var right = StudioButtonItem(title: L10n.t("Right", "Der"), color: RGBAColor(r: 0.69, g: 0.66, b: 1.0), sfSymbol: "rectangle.righthalf.filled", iconOnly: false, width: 64, kind: .windowAction, targetValue: WindowSnapAction.rightHalf.rawValue)
         right.rebuildScriptFromShortcut()
         var maxW = StudioButtonItem(title: "Max", color: RGBAColor(r: 0.49, g: 0.91, b: 0.67), sfSymbol: "rectangle.fill", iconOnly: false, width: 64, kind: .windowAction, targetValue: WindowSnapAction.maximize.rawValue)
         maxW.rebuildScriptFromShortcut()
-        var center = StudioButtonItem(title: "Centro", color: RGBAColor(r: 1.0, g: 0.81, b: 0.44), sfSymbol: "rectangle.center.inset.filled", iconOnly: false, width: 76, kind: .windowAction, targetValue: WindowSnapAction.center.rawValue)
+        var center = StudioButtonItem(title: L10n.t("Center", "Centro"), color: RGBAColor(r: 1.0, g: 0.81, b: 0.44), sfSymbol: "rectangle.center.inset.filled", iconOnly: false, width: 76, kind: .windowAction, targetValue: WindowSnapAction.center.rawValue)
         center.rebuildScriptFromShortcut()
-        let ipBtn = StudioButtonItem(title: "Copiar IP", color: RGBAColor(r: 0.96, g: 0.96, b: 0.98), sfSymbol: "network", iconOnly: false, width: 92, kind: .customScript, script: """
+        let copiedLbl = L10n.t("Copied: ", "Copiada: ")
+        let localIPLbl = L10n.t("Local IP", "IP Local")
+        let noIPLbl = L10n.t("No IP", "Sin IP")
+        let ipBtn = StudioButtonItem(title: L10n.t("Copy IP", "Copiar IP"), color: RGBAColor(r: 0.96, g: 0.96, b: 0.98), sfSymbol: "network", iconOnly: false, width: 92, kind: .customScript, script: """
 #!/bin/zsh
-IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "Sin IP")
+IP=$(ipconfig getifaddr en0 2>/dev/null || ipconfig getifaddr en1 2>/dev/null || echo "\(noIPLbl)")
 printf "%s" "$IP" | pbcopy
-osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 1 of argv) with title "IP Local"' -e 'end run'
+osascript - "$IP" -e 'on run argv' -e 'display notification ("\(copiedLbl)" & item 1 of argv) with title "\(localIPLbl)"' -e 'end run'
 """)
-        return TouchBarProfile(name: "Ventanas", sfSymbol: "macwindow.on.rectangle", buttons: [left, right, maxW, center, ipBtn])
+        return TouchBarProfile(name: L10n.t("Windows", "Ventanas"), sfSymbol: "macwindow.on.rectangle", buttons: [left, right, maxW, center, ipBtn])
+    }
+
+    func setLanguage(_ lang: AppLanguage) {
+        L10n.mode = lang
+        appLanguage = lang
+        if weatherCondition == "Actualizando…" || weatherCondition == "Updating…" {
+            weatherCondition = L10n.t("Updating…", "Actualizando…")
+        }
+        onLanguageChanged?()
+        saveConfigImmediate()
+        LiveTouchBarEngine.shared.sync(from: self, forceRePresent: true)
+        statusMessage = L10n.t("Language: \(lang.displayName)", "Idioma: \(lang.displayName)")
     }
 
     func cycleNextProfile() {
@@ -281,7 +311,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
         activeProfileIndex = (activeProfileIndex + 1) % profiles.count
         selectedID = currentButtons.first?.id
         syncLiveBar(forceRePresent: true)
-        statusMessage = "Perfil activo: \(activeProfile?.name ?? "")"
+        statusMessage = L10n.t("Active profile: \(activeProfile?.name ?? "")", "Perfil activo: \(activeProfile?.name ?? "")")
     }
 
     func selectProfile(_ idx: Int) {
@@ -289,11 +319,11 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
         activeProfileIndex = idx
         selectedID = currentButtons.first?.id
         syncLiveBar(forceRePresent: true)
-        statusMessage = "Perfil activo: \(profiles[idx].name)"
+        statusMessage = L10n.t("Active profile: \(profiles[idx].name)", "Perfil activo: \(profiles[idx].name)")
     }
 
     func addProfile() {
-        let p = TouchBarProfile(name: "Perfil \(profiles.count + 1)", sfSymbol: "star.fill", buttons: [])
+        let p = TouchBarProfile(name: L10n.t("Profile \(profiles.count + 1)", "Perfil \(profiles.count + 1)"), sfSymbol: "star.fill", buttons: [])
         profiles.append(p)
         activeProfileIndex = profiles.count - 1
         selectedID = nil
@@ -323,7 +353,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
         activeProfileIndex += 1
         selectedID = currentButtons.first?.id
         syncLiveBar(forceRePresent: true)
-        statusMessage = "Perfil duplicado: «\(dup.name)»"
+        statusMessage = L10n.t("Duplicated profile: “\(dup.name)”", "Perfil duplicado: «\(dup.name)»")
     }
 
     func moveActiveProfile(direction: Int) {
@@ -368,10 +398,10 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
     func confirmDeleteActiveProfile() {
         guard profiles.count > 1, let p = activeProfile else { return }
         let alert = NSAlert()
-        alert.messageText = "¿Eliminar el perfil «\(p.name)»?"
-        alert.informativeText = "Se eliminarán los botones configurados en este perfil."
-        alert.addButton(withTitle: "Eliminar")
-        alert.addButton(withTitle: "Cancelar")
+        alert.messageText = L10n.t("Delete profile “\(p.name)”?", "¿Eliminar el perfil «\(p.name)»?")
+        alert.informativeText = L10n.t("All buttons configured in this profile will be removed.", "Se eliminarán los botones configurados en este perfil.")
+        alert.addButton(withTitle: L10n.t("Delete", "Eliminar"))
+        alert.addButton(withTitle: L10n.t("Cancel", "Cancelar"))
         alert.alertStyle = .warning
         if alert.runModal() == .alertFirstButtonReturn {
             deleteActiveProfile()
@@ -401,10 +431,10 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
             if let data = try? PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0) {
                 try? data.write(to: launchAgentURL)
             }
-            statusMessage = "Inicio automático activado (arrancará en segundo plano con macOS)"
+            statusMessage = L10n.t("Launch at login enabled (starts in background with macOS)", "Inicio automático activado (arrancará en segundo plano con macOS)")
         } else {
             try? FileManager.default.removeItem(at: launchAgentURL)
-            statusMessage = "Inicio automático desactivado"
+            statusMessage = L10n.t("Launch at login disabled", "Inicio automático desactivado")
         }
     }
 
@@ -416,7 +446,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
             saveConfigImmediate()
             if let data = try? Data(contentsOf: configURL) {
                 try? data.write(to: url)
-                statusMessage = "Configuración exportada a \(url.lastPathComponent)"
+                statusMessage = L10n.t("Configuration exported to \(url.lastPathComponent)", "Configuración exportada a \(url.lastPathComponent)")
             }
         }
     }
@@ -431,7 +461,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
             try? data.write(to: configURL)
             loadConfig()
             syncLiveBar(forceRePresent: true)
-            statusMessage = "Configuración importada desde \(url.lastPathComponent)"
+            statusMessage = L10n.t("Configuration imported from \(url.lastPathComponent)", "Configuración importada desde \(url.lastPathComponent)")
         }
     }
 
@@ -455,7 +485,8 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
             idleConfig: idleConfig,
             touchBarBrightness: touchBarBrightness,
             miniApps: miniApps,
-            clockFormat: clockFormat
+            clockFormat: clockFormat,
+            appLanguage: appLanguage
         )
         if let data = try? JSONEncoder().encode(cfg) {
             try? data.write(to: configURL)
@@ -475,12 +506,12 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
         scheduleSave()
         LiveTouchBarEngine.shared.sync(from: self, forceRePresent: forceRePresent)
         statusMessage = liveBarEnabled
-            ? "Touch Bar activa · Perfil «\(activeProfile?.name ?? "")» (\(barTheme.rawValue))"
-            : "Barra personalizada en pausa (usando Touch Bar de macOS)"
+            ? L10n.t("Touch Bar live · Profile “\(activeProfile?.name ?? "")” (\(barTheme.localizedName))", "Touch Bar activa · Perfil «\(activeProfile?.name ?? "")» (\(barTheme.localizedName))")
+            : L10n.t("Custom Touch Bar paused (using macOS default)", "Barra personalizada en pausa (usando Touch Bar de macOS)")
     }
 
     func executeButton(_ item: StudioButtonItem) {
-        statusMessage = "Ejecutado: «\(item.title)»"
+        statusMessage = L10n.t("Executed: “\(item.title)”", "Ejecutado: «\(item.title)»")
 
         // Built-in zero-permission screen lock
         if item.script.trimmingCharacters(in: .whitespacesAndNewlines) == "#builtin:lock" || item.title.lowercased().contains("bloquear") {
@@ -491,7 +522,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
         // Built-in 1-tap universal Spanish+English autocorrect (works in Electron/Antigravity/Chrome)
         if item.script.trimmingCharacters(in: .whitespacesAndNewlines) == "#builtin:autocorrect" {
             if !AXIsProcessTrusted() {
-                statusMessage = "Falta permiso de Accesibilidad — actívalo en la pestaña Sistema"
+                statusMessage = L10n.t("Accessibility permission required — enable it in System", "Falta permiso de Accesibilidad — actívalo en la pestaña Sistema")
                 openAccessibilitySettings()
                 return
             }
@@ -511,7 +542,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
         if item.kind == .windowAction || item.kind == .hotkey {
             accessibilityGranted = AXIsProcessTrusted()
             if !accessibilityGranted {
-                statusMessage = "Falta permiso de Accesibilidad — actívalo en Reposo, Tema y Sistema"
+                statusMessage = L10n.t("Accessibility permission required — enable it in System", "Falta permiso de Accesibilidad — actívalo en la pestaña Sistema")
                 openAccessibilitySettings()
                 return
             }
@@ -573,7 +604,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
 
     func addAutocorrectButton() {
         let b = StudioButtonItem(
-            title: "Corregir",
+            title: L10n.t("Spell", "Corregir"),
             color: RGBAColor(r: 0.69, g: 0.66, b: 1.0),
             sfSymbol: "textformat.abc.dottedunderline",
             iconOnly: false,
@@ -594,7 +625,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
             return
         case .fileOrFolder:
             let dl = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Downloads").path
-            item = StudioButtonItem(title: "Descargas", color: RGBAColor(r: 0.49, g: 0.91, b: 0.67), sfSymbol: "folder.fill", iconOnly: false, width: 96, kind: .fileOrFolder, targetValue: dl)
+            item = StudioButtonItem(title: L10n.t("Downloads", "Descargas"), color: RGBAColor(r: 0.49, g: 0.91, b: 0.67), sfSymbol: "folder.fill", iconOnly: false, width: 96, kind: .fileOrFolder, targetValue: dl)
             item.rebuildScriptFromShortcut()
         case .webURL:
             item = StudioButtonItem(title: "YouTube", color: RGBAColor(r: 1.0, g: 0.54, b: 0.50), sfSymbol: "globe", iconOnly: false, width: 92, kind: .webURL, targetValue: "https://youtube.com")
@@ -603,14 +634,15 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
             item = StudioButtonItem(title: "⌘C", color: RGBAColor(r: 1.0, g: 0.81, b: 0.44), sfSymbol: "keyboard", iconOnly: false, width: 62, kind: .hotkey, hotkeyKey: "c", hotkeyCmd: true)
             item.rebuildScriptFromShortcut()
         case .windowAction:
-            item = StudioButtonItem(title: "Mitad Izq", color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: WindowSnapAction.leftHalf.sfSymbol, iconOnly: false, width: 88, kind: .windowAction, targetValue: WindowSnapAction.leftHalf.rawValue)
+            item = StudioButtonItem(title: L10n.t("Left Half", "Mitad Izq"), color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: WindowSnapAction.leftHalf.sfSymbol, iconOnly: false, width: 88, kind: .windowAction, targetValue: WindowSnapAction.leftHalf.rawValue)
             item.rebuildScriptFromShortcut()
         case .macShortcut:
             let sc = macShortcuts.first ?? "WhatsApp"
             item = StudioButtonItem(title: sc, color: RGBAColor(r: 0.69, g: 0.66, b: 1.0), sfSymbol: "bolt.fill", iconOnly: false, width: 96, kind: .macShortcut, targetValue: sc)
             item.rebuildScriptFromShortcut()
         case .customScript:
-            item = StudioButtonItem(title: "Acción", color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "terminal.fill", iconOnly: false, width: 88, kind: .customScript, script: "#!/bin/zsh\nosascript -e 'display notification \"Listo\" with title \"TouchBar Studio\"'\n")
+            let doneWord = L10n.t("Done", "Listo")
+            item = StudioButtonItem(title: L10n.t("Action", "Acción"), color: RGBAColor(r: 0.39, g: 0.76, b: 1.0), sfSymbol: "terminal.fill", iconOnly: false, width: 88, kind: .customScript, script: "#!/bin/zsh\nosascript -e 'display notification \"\(doneWord)\" with title \"TouchBar Studio\"'\n")
         }
         currentButtons.append(item)
         selectedID = item.id
@@ -689,8 +721,9 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
             item.customTitle = app
             item.customIconData = IconHelper.appIconPNG(appNameOrPath: app)
         } else if kind == .pinnedScript {
-            item.customTitle = "Acción"
-            item.script = "#!/bin/zsh\nosascript -e 'display notification \"Listo\" with title \"TouchBar Studio\"'\n"
+            let doneWord = L10n.t("Done", "Listo")
+            item.customTitle = L10n.t("Action", "Acción")
+            item.script = "#!/bin/zsh\nosascript -e 'display notification \"\(doneWord)\" with title \"TouchBar Studio\"'\n"
         }
         // Insert before .close if present so Close stays at the far right by default
         if kind != .close, let closeIdx = rightWidgets.firstIndex(where: { $0.kind == .close }) {
@@ -725,7 +758,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
         rightWidgets = makeMigratedRightWidgets(media: false, cpu: false, pomo: false, mic: true, sliders: true, battery: true, clock: true)
         selectedRightID = rightWidgets.first?.id
         syncLiveBar(forceRePresent: true)
-        statusMessage = "Barra derecha restaurada a valores por defecto"
+        statusMessage = L10n.t("Right dock restored to defaults", "Barra derecha restaurada a valores por defecto")
     }
 
     func pickAppForRightWidget(id: UUID) {
@@ -814,13 +847,15 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
         }
         if pomoRunning {
             pomoRunning = false
-            statusMessage = "Pomodoro en pausa (\(formattedPomo()))"
+            statusMessage = L10n.t("Pomodoro paused (\(formattedPomo()))", "Pomodoro en pausa (\(formattedPomo()))")
         } else {
             if pomoSecondsLeft <= 0 {
                 pomoSecondsLeft = (pomoIsBreak ? miniApps.pomoBreakMinutes : miniApps.pomoWorkMinutes) * 60
             }
             pomoRunning = true
-            statusMessage = pomoIsBreak ? "Descanso iniciado (\(formattedPomo()))" : "Pomodoro en foco (\(formattedPomo()))"
+            statusMessage = pomoIsBreak
+                ? L10n.t("Break started (\(formattedPomo()))", "Descanso iniciado (\(formattedPomo()))")
+                : L10n.t("Pomodoro focusing (\(formattedPomo()))", "Pomodoro en foco (\(formattedPomo()))")
         }
         LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
     }
@@ -830,7 +865,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
         pomoFlashTicksLeft = 0
         pomoAlertFlash = false
         pomoSecondsLeft = max(1, pomoIsBreak ? miniApps.pomoBreakMinutes : miniApps.pomoWorkMinutes) * 60
-        statusMessage = "Pomodoro reiniciado (\(formattedPomo()))"
+        statusMessage = L10n.t("Pomodoro reset (\(formattedPomo()))", "Pomodoro reiniciado (\(formattedPomo()))")
         LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
     }
 
@@ -840,14 +875,16 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
         pomoAlertFlash = false
         pomoIsBreak.toggle()
         pomoSecondsLeft = max(1, pomoIsBreak ? miniApps.pomoBreakMinutes : miniApps.pomoWorkMinutes) * 60
-        statusMessage = pomoIsBreak ? "Modo Descanso (\(miniApps.pomoBreakMinutes) min)" : "Modo Trabajo (\(miniApps.pomoWorkMinutes) min)"
+        statusMessage = pomoIsBreak
+            ? L10n.t("Break Mode (\(miniApps.pomoBreakMinutes) min)", "Modo Descanso (\(miniApps.pomoBreakMinutes) min)")
+            : L10n.t("Focus Mode (\(miniApps.pomoWorkMinutes) min)", "Modo Trabajo (\(miniApps.pomoWorkMinutes) min)")
         LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
     }
 
     func toggleCaffeine() {
         if caffeineActive {
             stopCaffeine()
-            statusMessage = "Cafeína desactivada (reposo normal de macOS)"
+            statusMessage = L10n.t("Caffeine disabled (normal macOS sleep)", "Cafeína desactivada (reposo normal de macOS)")
         } else {
             startCaffeine()
         }
@@ -862,11 +899,11 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
             let secs = miniApps.caffeineDurationMinutes * 60
             p.arguments = ["-di", "-t", "\(secs)"]
             caffeineEndsAt = Date().addingTimeInterval(TimeInterval(secs))
-            statusMessage = "Mac despierto por \(miniApps.caffeineDurationMinutes) min ☕"
+            statusMessage = L10n.t("Keeping Mac awake for \(miniApps.caffeineDurationMinutes) min ☕", "Mac despierto por \(miniApps.caffeineDurationMinutes) min ☕")
         } else {
             p.arguments = ["-di"]
             caffeineEndsAt = nil
-            statusMessage = "Mac despierto indefinidamente ☕"
+            statusMessage = L10n.t("Keeping Mac awake indefinitely ☕", "Mac despierto indefinidamente ☕")
         }
         do {
             try p.run()
@@ -874,7 +911,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
             caffeineActive = true
         } catch {
             caffeineActive = false
-            statusMessage = "No se pudo iniciar caffeinate"
+            statusMessage = L10n.t("Could not start caffeinate", "No se pudo iniciar caffeinate")
         }
     }
 
@@ -888,12 +925,13 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
     }
 
     func formattedCaffeineRemaining() -> String {
-        guard caffeineActive else { return "Inactivo" }
-        guard let end = caffeineEndsAt else { return "Activo (sin límite)" }
+        guard caffeineActive else { return L10n.t("Inactive", "Inactivo") }
+        guard let end = caffeineEndsAt else { return L10n.t("Active (no limit)", "Activo (sin límite)") }
         let rem = max(0, Int(end.timeIntervalSinceNow))
         let m = rem / 60
         let s = rem % 60
-        return String(format: "Activo (%02d:%02d)", m, s)
+        let activeWord = L10n.t("Active", "Activo")
+        return String(format: "\(activeWord) (%02d:%02d)", m, s)
     }
 
     func formattedStopwatch() -> String {
@@ -905,7 +943,9 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
 
     func stopwatchToggle() {
         stopwatchRunning.toggle()
-        statusMessage = stopwatchRunning ? "Cronómetro en marcha" : "Cronómetro en pausa (\(formattedStopwatch()))"
+        statusMessage = stopwatchRunning
+            ? L10n.t("Stopwatch running", "Cronómetro en marcha")
+            : L10n.t("Stopwatch paused (\(formattedStopwatch()))", "Cronómetro en pausa (\(formattedStopwatch()))")
         LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
     }
 
@@ -945,15 +985,15 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
                 _ = WindowSnapHelper.postHotkey(key: "v", cmd: true, shift: false, opt: false, ctrl: false)
             }
-            statusMessage = "Pegado desde el historial del portapapeles"
+            statusMessage = L10n.t("Pasted from clipboard history", "Pegado desde el historial del portapapeles")
         } else {
-            statusMessage = "Copiado al portapapeles"
+            statusMessage = L10n.t("Copied to clipboard", "Copiado al portapapeles")
         }
     }
 
     func clearClipboardHistory() {
         clipboardHistory.removeAll()
-        statusMessage = "Historial del portapapeles limpiado"
+        statusMessage = L10n.t("Clipboard history cleared", "Historial del portapapeles limpiado")
     }
 
     func addTodo() {
@@ -986,7 +1026,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
 
     func topActiveTodoTitle() -> String {
         let pending = miniApps.todos.filter { !$0.done }
-        guard let first = pending.first else { return "Sin tareas" }
+        guard let first = pending.first else { return L10n.t("No tasks", "Sin tareas") }
         let t = first.title
         return t.count > 13 ? String(t.prefix(12)) + "…" : t
     }
@@ -1026,7 +1066,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
                     self.weatherCondition = cond
                     self.weatherSymbol = sym
                     if notifyStatus {
-                        self.statusMessage = "Clima en \(loc): \(self.weatherTemp) · \(cond)"
+                        self.statusMessage = L10n.t("Weather in \(loc): \(self.weatherTemp) · \(cond)", "Clima en \(loc): \(self.weatherTemp) · \(cond)")
                     }
                     LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
                 }
@@ -1060,8 +1100,10 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
                     miniApps.pomoCompletedToday += 1
                     scheduleSave()
                 }
-                let notifTitle = finishedWork ? "Pomodoro completado" : "Descanso terminado"
-                let notifBody = finishedWork ? "¡Excelente foco! Tómate \(miniApps.pomoBreakMinutes) min de descanso." : "¡Listo para otra sesión de \(miniApps.pomoWorkMinutes) min!"
+                let notifTitle = finishedWork ? L10n.t("Pomodoro Complete", "Pomodoro completado") : L10n.t("Break Finished", "Descanso terminado")
+                let notifBody = finishedWork
+                    ? L10n.t("Great focus! Take a \(miniApps.pomoBreakMinutes) min break.", "¡Excelente foco! Tómate \(miniApps.pomoBreakMinutes) min de descanso.")
+                    : L10n.t("Ready for another \(miniApps.pomoWorkMinutes) min session!", "¡Listo para otra sesión de \(miniApps.pomoWorkMinutes) min!")
                 DispatchQueue.global(qos: .utility).async {
                     let p = Process()
                     p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
@@ -1087,7 +1129,7 @@ osascript - "$IP" -e 'on run argv' -e 'display notification ("Copiada: " & item 
         if caffeineActive {
             if let end = caffeineEndsAt, Date() >= end {
                 stopCaffeine()
-                statusMessage = "Temporizador de Cafeína finalizado"
+                statusMessage = L10n.t("Caffeine timer finished", "Temporizador de Cafeína finalizado")
                 needsBarRefresh = true
             } else if let p = caffeineProcess, !p.isRunning {
                 stopCaffeine()

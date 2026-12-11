@@ -292,7 +292,7 @@ final class IdleAnimationTouchBarView: NSView {
         // Centered time + date + subtle breathing dots
         let timeStr = clockFormat.formatted()
         let fmt = DateFormatter()
-        fmt.locale = Locale(identifier: "es_ES")
+        fmt.locale = L10n.locale
         fmt.dateFormat = "EEE d MMM"
         let dateStr = fmt.string(from: Date()).capitalized
         let text = batteryText.isEmpty ? "\(timeStr)  ·  \(dateStr)" : "\(timeStr)  ·  \(dateStr)  ·  \(batteryText)"

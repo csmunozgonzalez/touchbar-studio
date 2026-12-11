@@ -24,6 +24,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
         setupWakeAndUnlockObservers()
         setupMenuBar()
+        store.onLanguageChanged = { [weak self] in
+            self?.rebuildMenuBar()
+        }
         if !startHidden { openEditorWindow() }
         store.syncLiveBar(forceRePresent: true)
     }
@@ -69,14 +72,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func setupMenuBar() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         item.button?.image = NSImage(systemSymbolName: "slider.horizontal.below.rectangle", accessibilityDescription: "TouchBar Studio")
-        let menu = NSMenu()
-        menu.addItem(NSMenuItem(title: "Abrir editor TouchBar Studio", action: #selector(openEditorWindow), keyEquivalent: "o"))
-        menu.addItem(NSMenuItem(title: "Cambiar al siguiente perfil", action: #selector(nextProfile), keyEquivalent: "p"))
-        menu.addItem(NSMenuItem(title: "Activar / Pausar Touch Bar", action: #selector(toggleBar), keyEquivalent: "t"))
-        menu.addItem(.separator())
-        menu.addItem(NSMenuItem(title: "Salir de TouchBar Studio", action: #selector(quitApp), keyEquivalent: "q"))
-        item.menu = menu
         statusItem = item
+        rebuildMenuBar()
+    }
+
+    func rebuildMenuBar() {
+        let menu = NSMenu()
+        menu.addItem(NSMenuItem(title: L10n.t("Open TouchBar Studio Editor", "Abrir editor TouchBar Studio"), action: #selector(openEditorWindow), keyEquivalent: "o"))
+        menu.addItem(NSMenuItem(title: L10n.t("Switch to Next Profile", "Cambiar al siguiente perfil"), action: #selector(nextProfile), keyEquivalent: "p"))
+        menu.addItem(NSMenuItem(title: L10n.t("Enable / Pause Touch Bar", "Activar / Pausar Touch Bar"), action: #selector(toggleBar), keyEquivalent: "t"))
+        menu.addItem(.separator())
+        menu.addItem(NSMenuItem(title: L10n.t("Quit TouchBar Studio", "Salir de TouchBar Studio"), action: #selector(quitApp), keyEquivalent: "q"))
+        statusItem?.menu = menu
     }
 
     @objc func openEditorWindow() {

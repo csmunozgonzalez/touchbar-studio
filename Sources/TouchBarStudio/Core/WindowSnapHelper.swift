@@ -10,13 +10,13 @@ import ApplicationServices
 enum WindowSnapHelper {
     static func snapFrontmostWindow(_ action: WindowSnapAction) -> String {
         guard let app = NSWorkspace.shared.frontmostApplication else {
-            return "No hay una aplicación activa"
+            return L10n.t("No active application found", "No hay una aplicación activa")
         }
         let appEl = AXUIElementCreateApplication(app.processIdentifier)
+        let appName = app.localizedName ?? L10n.t("the app", "la app")
         guard let win = resolveTargetWindow(for: appEl) else {
-            return "No se encontró una ventana activa en \(app.localizedName ?? "la app")"
+            return L10n.t("No active window found in \(appName)", "No se encontró una ventana activa en \(appName)")
         }
-        let appName = app.localizedName ?? "la app"
 
         // Native macOS Full Screen toggle (green button / AXFullScreen)
         if action == .fullScreen {
@@ -24,18 +24,20 @@ enum WindowSnapHelper {
             let curFS = (AXUIElementCopyAttributeValue(win, "AXFullScreen" as CFString, &fsRef) == .success) && ((fsRef as? Bool) == true)
             let nextFS: CFBoolean = curFS ? kCFBooleanFalse : kCFBooleanTrue
             if AXUIElementSetAttributeValue(win, "AXFullScreen" as CFString, nextFS) == .success {
-                return curFS ? "Saliendo de pantalla completa (\(appName))" : "Pantalla completa (\(appName))"
+                return curFS
+                    ? L10n.t("Exiting Full Screen (\(appName))", "Saliendo de pantalla completa (\(appName))")
+                    : L10n.t("Full Screen (\(appName))", "Pantalla completa (\(appName))")
             }
             var btnRef: CFTypeRef?
             if AXUIElementCopyAttributeValue(win, "AXFullScreenButton" as CFString, &btnRef) == .success,
                let bRef = btnRef {
                 let btnEl = bRef as! AXUIElement
                 if AXUIElementPerformAction(btnEl, kAXPressAction as CFString) == .success {
-                    return "Pantalla completa alternada (\(appName))"
+                    return L10n.t("Toggled Full Screen (\(appName))", "Pantalla completa alternada (\(appName))")
                 }
             }
             _ = postHotkey(key: "f", cmd: true, shift: false, opt: false, ctrl: true)
-            return "Pantalla completa alternada (\(appName))"
+            return L10n.t("Toggled Full Screen (\(appName))", "Pantalla completa alternada (\(appName))")
         }
 
         // If window is currently in native full-screen, exit full-screen first
@@ -43,12 +45,12 @@ enum WindowSnapHelper {
         if AXUIElementCopyAttributeValue(win, "AXFullScreen" as CFString, &fsRef) == .success,
            let isFS = fsRef as? Bool, isFS {
             AXUIElementSetAttributeValue(win, "AXFullScreen" as CFString, kCFBooleanFalse)
-            return "Saliendo de pantalla completa en \(appName) — toca de nuevo"
+            return L10n.t("Exiting Full Screen in \(appName) — tap again", "Saliendo de pantalla completa en \(appName) — toca de nuevo")
         }
 
         let primaryH = NSScreen.screens.first?.frame.height ?? 900
         let screen = screenForWindow(win, primaryHeight: primaryH) ?? NSScreen.main ?? NSScreen.screens.first
-        guard let screen else { return "Pantalla no disponible" }
+        guard let screen else { return L10n.t("Display unavailable", "Pantalla no disponible") }
 
         let vis = screen.visibleFrame
         let axX = vis.minX
@@ -120,9 +122,9 @@ enum WindowSnapHelper {
         }
 
         if errPos == .success || errSize == .success {
-            return "Ventana ajustada: \(action.label) (\(appName))"
+            return L10n.t("Window snapped: \(action.label) (\(appName))", "Ventana ajustada: \(action.label) (\(appName))")
         }
-        return "No se pudo mover la ventana de \(appName)"
+        return L10n.t("Could not move \(appName) window", "No se pudo mover la ventana de \(appName)")
     }
 
     private static func resolveTargetWindow(for appEl: AXUIElement) -> AXUIElement? {

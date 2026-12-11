@@ -6,10 +6,12 @@ import SwiftUI
 struct IdleAndSystemView: View {
     @ObservedObject var store: TouchBarStore
 
-    private let timeoutChoices: [(Int, String)] = [
-        (15, "15 seg"), (30, "30 seg"), (45, "45 seg"),
-        (60, "1 min"), (120, "2 min"), (300, "5 min")
-    ]
+    private var timeoutChoices: [(Int, String)] {
+        [
+            (15, L10n.t("15 sec", "15 seg")), (30, L10n.t("30 sec", "30 seg")), (45, L10n.t("45 sec", "45 seg")),
+            (60, "1 min"), (120, "2 min"), (300, "5 min")
+        ]
+    }
 
     var body: some View {
         ScrollView {
@@ -23,10 +25,10 @@ struct IdleAndSystemView: View {
                                     RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.purple.opacity(0.16)).frame(width: 24, height: 24)
                                     Image(systemName: "sparkles").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.purple)
                                 }
-                                Text("Animación de reposo en Touch Bar").font(.system(size: 13, weight: .semibold))
+                                Text(L10n.t("Touch Bar Idle Animation", "Animación de reposo en Touch Bar")).font(.system(size: 13, weight: .semibold))
                             }
                             Spacer()
-                            Toggle("Activar", isOn: Binding(
+                            Toggle(L10n.t("Enable", "Activar"), isOn: Binding(
                                 get: { store.idleConfig.enabled },
                                 set: { store.idleConfig.enabled = $0; store.syncLiveBar() }
                             )).toggleStyle(.switch).controlSize(.small)
@@ -34,7 +36,12 @@ struct IdleAndSystemView: View {
                             Button {
                                 store.toggleIdlePreview()
                             } label: {
-                                Label(store.isPreviewingIdle ? "Detener en Touch Bar" : "Probar en Touch Bar", systemImage: store.isPreviewingIdle ? "stop.circle.fill" : "play.circle.fill")
+                                Label(
+                                    store.isPreviewingIdle
+                                        ? L10n.t("Stop on Touch Bar", "Detener en Touch Bar")
+                                        : L10n.t("Preview on Touch Bar", "Probar en Touch Bar"),
+                                    systemImage: store.isPreviewingIdle ? "stop.circle.fill" : "play.circle.fill"
+                                )
                                     .font(.caption.weight(.semibold))
                             }
                             .buttonStyle(.borderedProminent)
@@ -54,14 +61,14 @@ struct IdleAndSystemView: View {
                             .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color.white.opacity(0.14), lineWidth: 0.7))
 
                         HStack(spacing: 6) {
-                            Text("Estilo:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            Text(L10n.t("Style:", "Estilo:")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                             ForEach(IdleAnimationStyle.allCases) { st in
                                 let isSel = (store.idleConfig.style == st)
                                 Button {
                                     store.idleConfig.style = st
                                     store.syncLiveBar()
                                 } label: {
-                                    Label(st.rawValue, systemImage: st.sfSymbol)
+                                    Label(st.localizedName, systemImage: st.sfSymbol)
                                         .font(.system(size: 11, weight: isSel ? .semibold : .medium))
                                         .padding(.horizontal, 9).padding(.vertical, 4.5)
                                         .background(isSel ? Color.accentColor : Color.primary.opacity(0.06), in: Capsule())
@@ -74,27 +81,27 @@ struct IdleAndSystemView: View {
 
                         HStack(spacing: 12) {
                             HStack(spacing: 6) {
-                                Text("Paleta:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Text(L10n.t("Palette:", "Paleta:")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                 Picker("", selection: Binding(
                                     get: { store.idleConfig.palette },
                                     set: { store.idleConfig.palette = $0; store.syncLiveBar() }
                                 )) {
-                                    ForEach(IdleColorPalette.allCases) { p in Text(p.rawValue).tag(p) }
-                                }.labelsHidden().frame(width: 125)
+                                    ForEach(IdleColorPalette.allCases) { p in Text(p.localizedName).tag(p) }
+                                }.labelsHidden().frame(width: 125).id(store.appLanguage)
                             }
 
                             HStack(spacing: 6) {
-                                Text("Activar tras:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Text(L10n.t("Start after:", "Activar tras:")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                 Picker("", selection: Binding(
                                     get: { store.idleConfig.timeoutSeconds },
                                     set: { store.idleConfig.timeoutSeconds = $0; store.syncLiveBar() }
                                 )) {
                                     ForEach(timeoutChoices, id: \.0) { sec, lbl in Text(lbl).tag(sec) }
-                                }.labelsHidden().frame(width: 92)
+                                }.labelsHidden().frame(width: 92).id(store.appLanguage)
                             }
 
                             HStack(spacing: 5) {
-                                Text("Velocidad:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Text(L10n.t("Speed:", "Velocidad:")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                                 Slider(value: Binding(
                                     get: { store.idleConfig.speed },
                                     set: { store.idleConfig.speed = $0; store.syncLiveBar() }
@@ -104,7 +111,7 @@ struct IdleAndSystemView: View {
 
                             Spacer()
 
-                            Toggle("Reloj", isOn: Binding(
+                            Toggle(L10n.t("Clock", "Reloj"), isOn: Binding(
                                 get: { store.idleConfig.showClockOverlay },
                                 set: { store.idleConfig.showClockOverlay = $0; store.syncLiveBar() }
                             )).toggleStyle(.switch).controlSize(.small).font(.caption)
@@ -116,21 +123,21 @@ struct IdleAndSystemView: View {
                 HStack(alignment: .top, spacing: 11) {
                     StudioCard(cornerRadius: 14, padding: 13) {
                         VStack(alignment: .leading, spacing: 8) {
-                            StudioSectionLabel(text: "ESTILO Y DISEÑO", symbol: "paintpalette.fill")
+                            StudioSectionLabel(text: L10n.t("STYLE & LAYOUT", "ESTILO Y DISEÑO"), symbol: "paintpalette.fill")
                             Picker("", selection: Binding(get: { store.barTheme }, set: { store.barTheme = $0; store.syncLiveBar(forceRePresent: true) })) {
-                                ForEach(TouchBarSurfaceTheme.allCases) { t in Text(t.rawValue).tag(t) }
-                            }.pickerStyle(.segmented).labelsHidden()
-                            Toggle("Barra completa (1004 px)", isOn: Binding(
+                                ForEach(TouchBarSurfaceTheme.allCases) { t in Text(t.localizedName).tag(t) }
+                            }.pickerStyle(.segmented).labelsHidden().id(store.appLanguage)
+                            Toggle(L10n.t("Full-width bar (1004 px)", "Barra completa (1004 px)"), isOn: Binding(
                                 get: { !store.keepControlStripOnRight },
                                 set: { store.keepControlStripOnRight = !$0; store.syncLiveBar(forceRePresent: true) }
                             )).font(.system(size: 12))
-                            Toggle("Selector de Perfil a la izquierda", isOn: Binding(
+                            Toggle(L10n.t("Profile switcher on left", "Selector de Perfil a la izquierda"), isOn: Binding(
                                 get: { store.showProfileSwitcher },
                                 set: { store.showProfileSwitcher = $0; store.syncLiveBar(forceRePresent: true) }
                             )).font(.system(size: 12))
                             HStack(spacing: 6) {
                                 Image(systemName: "clock").font(.caption).foregroundStyle(.secondary)
-                                Text("Formato de hora:").font(.system(size: 11.5))
+                                Text(L10n.t("Clock format:", "Formato de hora:")).font(.system(size: 11.5))
                                 Picker("", selection: Binding(
                                     get: { store.clockFormat },
                                     set: { newFmt in
@@ -142,12 +149,12 @@ struct IdleAndSystemView: View {
                                         store.syncLiveBar()
                                     }
                                 )) {
-                                    ForEach(ClockFormatOption.allCases) { f in Text(f.rawValue).tag(f) }
-                                }.labelsHidden().controlSize(.small)
+                                    ForEach(ClockFormatOption.allCases) { f in Text(f.localizedName).tag(f) }
+                                }.labelsHidden().controlSize(.small).id(store.appLanguage)
                             }
                             HStack(spacing: 6) {
                                 Image(systemName: "sun.max.fill").font(.caption).foregroundStyle(.secondary)
-                                Text("Brillo OLED:").font(.system(size: 11.5))
+                                Text(L10n.t("OLED brightness:", "Brillo OLED:")).font(.system(size: 11.5))
                                 Slider(value: Binding(
                                     get: { store.touchBarBrightness },
                                     set: { store.touchBarBrightness = $0; store.syncLiveBar() }
@@ -162,19 +169,29 @@ struct IdleAndSystemView: View {
 
                     StudioCard(cornerRadius: 14, padding: 13) {
                         VStack(alignment: .leading, spacing: 9) {
-                            StudioSectionLabel(text: "SISTEMA Y RESPALDO", symbol: "gearshape.fill")
-                            Toggle("Iniciar automáticamente con macOS (2.º plano)", isOn: Binding(
+                            StudioSectionLabel(text: L10n.t("SYSTEM & BACKUP", "SISTEMA Y RESPALDO"), symbol: "gearshape.fill")
+                            HStack(spacing: 6) {
+                                Image(systemName: "globe").font(.caption).foregroundStyle(.secondary)
+                                Text(L10n.t("Language:", "Idioma:")).font(.system(size: 11.5))
+                                Picker("", selection: Binding(
+                                    get: { store.appLanguage },
+                                    set: { store.setLanguage($0) }
+                                )) {
+                                    ForEach(AppLanguage.allCases) { lang in Text(lang.displayName).tag(lang) }
+                                }.labelsHidden().controlSize(.small).id(store.appLanguage)
+                            }
+                            Toggle(L10n.t("Launch automatically at login (background)", "Iniciar automáticamente con macOS (2.º plano)"), isOn: Binding(
                                 get: { store.launchAtLogin },
                                 set: { store.setLaunchAtLogin($0) }
                             )).font(.system(size: 12))
                             HStack(spacing: 8) {
-                                Button { store.exportConfigJSON() } label: { Label("Exportar JSON", systemImage: "square.and.arrow.up") }.buttonStyle(.bordered).controlSize(.small)
-                                Button { store.importConfigJSON() } label: { Label("Importar JSON", systemImage: "square.and.arrow.down") }.buttonStyle(.bordered).controlSize(.small)
+                                Button { store.exportConfigJSON() } label: { Label(L10n.t("Export JSON", "Exportar JSON"), systemImage: "square.and.arrow.up") }.buttonStyle(.bordered).controlSize(.small)
+                                Button { store.importConfigJSON() } label: { Label(L10n.t("Import JSON", "Importar JSON"), systemImage: "square.and.arrow.down") }.buttonStyle(.bordered).controlSize(.small)
                             }
                             if store.accessibilityGranted {
                                 HStack(spacing: 6) {
                                     Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)
-                                    Text("Accesibilidad activa (Ventanas, Corregir y Portapapeles listos)")
+                                    Text(L10n.t("Accessibility active (Windows, Spell Check & Clipboard ready)", "Accesibilidad activa (Ventanas, Corregir y Portapapeles listos)"))
                                         .font(.caption2.weight(.semibold))
                                         .foregroundStyle(.green)
                                 }
@@ -184,7 +201,7 @@ struct IdleAndSystemView: View {
                                 Button {
                                     store.openAccessibilitySettings()
                                 } label: {
-                                    Label("Permitir Accesibilidad (Corregir, Ventanas y Atajos)", systemImage: "hand.raised.fill")
+                                    Label(L10n.t("Allow Accessibility (Spell Check, Windows & Hotkeys)", "Permitir Accesibilidad (Corregir, Ventanas y Atajos)"), systemImage: "hand.raised.fill")
                                         .font(.caption2.weight(.semibold))
                                 }
                                 .buttonStyle(.borderedProminent)
@@ -198,10 +215,10 @@ struct IdleAndSystemView: View {
 
                 // 1-Click Themes
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 11), GridItem(.flexible(), spacing: 11)], spacing: 11) {
-                    themeCard("Modo Claro Pastel", "Tonos claros y suaves", .light, [RGBAColor(r: 0.96, g: 0.96, b: 0.98), RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 1.0, g: 0.54, b: 0.50), RGBAColor(r: 0.49, g: 0.91, b: 0.67), RGBAColor(r: 1.0, g: 0.81, b: 0.44)])
-                    themeCard("Blanco Minimalista", "Teclas blancas limpias", .light, [RGBAColor(r: 1.0, g: 1.0, b: 1.0)])
-                    themeCard("OLED Pastel", "Negro OLED + acentos claros", .oled, [RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 0.69, g: 0.66, b: 1.0), RGBAColor(r: 0.49, g: 0.91, b: 0.67), RGBAColor(r: 1.0, g: 0.54, b: 0.50)])
-                    themeCard("Gris Profesional", "Sobrio y elegante", .frosted, [RGBAColor(r: 0.92, g: 0.93, b: 0.95), RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 0.84, g: 0.85, b: 0.88)])
+                    themeCard(L10n.t("Light Pastel", "Modo Claro Pastel"), L10n.t("Soft, bright tones", "Tonos claros y suaves"), .light, [RGBAColor(r: 0.96, g: 0.96, b: 0.98), RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 1.0, g: 0.54, b: 0.50), RGBAColor(r: 0.49, g: 0.91, b: 0.67), RGBAColor(r: 1.0, g: 0.81, b: 0.44)])
+                    themeCard(L10n.t("Minimal White", "Blanco Minimalista"), L10n.t("Clean white keycaps", "Teclas blancas limpias"), .light, [RGBAColor(r: 1.0, g: 1.0, b: 1.0)])
+                    themeCard("OLED Pastel", L10n.t("True black OLED + bright accents", "Negro OLED + acentos claros"), .oled, [RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 0.69, g: 0.66, b: 1.0), RGBAColor(r: 0.49, g: 0.91, b: 0.67), RGBAColor(r: 1.0, g: 0.54, b: 0.50)])
+                    themeCard(L10n.t("Studio Gray", "Gris Profesional"), L10n.t("Clean & understated", "Sobrio y elegante"), .frosted, [RGBAColor(r: 0.92, g: 0.93, b: 0.95), RGBAColor(r: 0.39, g: 0.76, b: 1.0), RGBAColor(r: 0.84, g: 0.85, b: 0.88)])
                 }
             }
             .padding(.top, 2)
@@ -216,7 +233,7 @@ struct IdleAndSystemView: View {
                     HStack {
                         Text(title).font(.system(size: 12, weight: .semibold))
                         Spacer()
-                        Text("Aplicar")
+                        Text(L10n.t("Apply", "Aplicar"))
                             .font(.system(size: 10, weight: .semibold))
                             .padding(.horizontal, 7).padding(.vertical, 2)
                             .background(Color.accentColor.opacity(0.14), in: Capsule())

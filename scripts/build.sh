@@ -5,7 +5,7 @@ ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DIST_DIR="$ROOT_DIR/dist"
 APP_NAME="TouchBar Studio.app"
 APP_BUNDLE="$DIST_DIR/$APP_NAME"
-VERSION="${VERSION:-1.0.0}"
+VERSION="${VERSION:-1.1.0}"
 SIGN_IDENTITY="${SIGN_IDENTITY:-}"
 MAKE_ZIP=false
 
@@ -14,13 +14,13 @@ for arg in "$@"; do
     --zip) MAKE_ZIP=true ;;
     --adhoc) SIGN_IDENTITY="-" ;;
     *)
-      echo "Uso: $0 [--zip] [--adhoc]"
+      echo "Usage: $0 [--zip] [--adhoc]"
       exit 1
       ;;
   esac
 done
 
-echo "==> Compilando TouchBar Studio v${VERSION}..."
+echo "==> Building TouchBar Studio v${VERSION}..."
 rm -rf "$APP_BUNDLE"
 mkdir -p "$APP_BUNDLE/Contents/MacOS" "$APP_BUNDLE/Contents/Resources"
 
@@ -32,7 +32,7 @@ while IFS= read -r file; do
   SWIFT_FILES+=("$file")
 done < <(find "$ROOT_DIR/Sources/TouchBarStudio" -name '*.swift' | sort)
 
-echo "==> Compilando ${#SWIFT_FILES[@]} módulos Swift..."
+echo "==> Compiling ${#SWIFT_FILES[@]} Swift modules..."
 
 swiftc -O -parse-as-library \
   -framework SwiftUI \
@@ -56,16 +56,16 @@ if [[ -z "$SIGN_IDENTITY" ]]; then
   fi
 fi
 
-echo "==> Firmando app con identidad: $SIGN_IDENTITY"
+echo "==> Signing app with identity: $SIGN_IDENTITY"
 codesign --force --deep --sign "$SIGN_IDENTITY" "$APP_BUNDLE"
 
-echo "==> Build completado: $APP_BUNDLE"
+echo "==> Build complete: $APP_BUNDLE"
 
 if [[ "$MAKE_ZIP" == true ]]; then
   ARCH="$(uname -m)"
   ZIP_PATH="$DIST_DIR/TouchBar-Studio-v${VERSION}-macOS-${ARCH}.zip"
   rm -f "$ZIP_PATH"
-  echo "==> Empaquetando release ZIP: $ZIP_PATH"
+  echo "==> Packaging release ZIP: $ZIP_PATH"
   ditto -c -k --sequesterRsrc --keepParent "$APP_BUNDLE" "$ZIP_PATH"
   shasum -a 256 "$ZIP_PATH"
 fi

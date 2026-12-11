@@ -48,7 +48,7 @@ struct ButtonsEditorView: View {
                             .overlay(RoundedRectangle(cornerRadius: 7).stroke(store.isEditingProfile ? Color.accentColor : Color.clear, lineWidth: 1.5))
                         }
                         .buttonStyle(.plain)
-                        .help("Personalizar nombre, ícono, color y ancho de este perfil")
+                        .help(L10n.t("Customize this profile's name, icon, color, and width", "Personalizar nombre, ícono, color y ancho de este perfil"))
                     }
                     Menu {
                         if store.installedApps.contains("Claude") {
@@ -57,17 +57,17 @@ struct ButtonsEditorView: View {
                         if store.installedApps.contains("Antigravity") {
                             Button("Antigravity (44px)") { store.isEditingProfile = false; store.addAppButton(appName: "Antigravity", compact: true) }
                         }
-                        Button { store.isEditingProfile = false; store.addAutocorrectButton() } label: { Label("Corregir texto (Ortografía)", systemImage: "textformat.abc.dottedunderline") }
+                        Button { store.isEditingProfile = false; store.addAutocorrectButton() } label: { Label(L10n.t("Spell Check (Autocorrect)", "Corregir texto (Ortografía)"), systemImage: "textformat.abc.dottedunderline") }
                         Divider()
-                        Button { store.isEditingProfile = false; store.addShortcut(kind: .app) } label: { Label("Aplicación", systemImage: "app.badge") }
-                        Button { store.isEditingProfile = false; store.addShortcut(kind: .fileOrFolder) } label: { Label("Carpeta / Archivo", systemImage: "folder") }
-                        Button { store.isEditingProfile = false; store.addShortcut(kind: .webURL) } label: { Label("Página Web", systemImage: "globe") }
-                        Button { store.isEditingProfile = false; store.addShortcut(kind: .windowAction) } label: { Label("Gestión de Ventana", systemImage: "macwindow.on.rectangle") }
-                        Button { store.isEditingProfile = false; store.addShortcut(kind: .hotkey) } label: { Label("Atajo de Teclado", systemImage: "keyboard") }
-                        Button { store.isEditingProfile = false; store.addShortcut(kind: .macShortcut) } label: { Label("Atajo de macOS", systemImage: "bolt.fill") }
-                        Button { store.isEditingProfile = false; store.addShortcut(kind: .customScript) } label: { Label("Script (zsh)", systemImage: "terminal") }
+                        Button { store.isEditingProfile = false; store.addShortcut(kind: .app) } label: { Label(L10n.t("Application", "Aplicación"), systemImage: "app.badge") }
+                        Button { store.isEditingProfile = false; store.addShortcut(kind: .fileOrFolder) } label: { Label(L10n.t("File / Folder", "Carpeta / Archivo"), systemImage: "folder") }
+                        Button { store.isEditingProfile = false; store.addShortcut(kind: .webURL) } label: { Label(L10n.t("Web Page", "Página Web"), systemImage: "globe") }
+                        Button { store.isEditingProfile = false; store.addShortcut(kind: .windowAction) } label: { Label(L10n.t("Window Management", "Gestión de Ventana"), systemImage: "macwindow.on.rectangle") }
+                        Button { store.isEditingProfile = false; store.addShortcut(kind: .hotkey) } label: { Label(L10n.t("Keyboard Shortcut", "Atajo de Teclado"), systemImage: "keyboard") }
+                        Button { store.isEditingProfile = false; store.addShortcut(kind: .macShortcut) } label: { Label(L10n.t("macOS Shortcut", "Atajo de macOS"), systemImage: "bolt.fill") }
+                        Button { store.isEditingProfile = false; store.addShortcut(kind: .customScript) } label: { Label(L10n.t("Shell Script (zsh)", "Script (zsh)"), systemImage: "terminal") }
                     } label: {
-                        Label("Nuevo", systemImage: "plus")
+                        Label(L10n.t("New", "Nuevo"), systemImage: "plus")
                     }
                     .menuStyle(.borderedButton).controlSize(.small)
                 }
@@ -90,7 +90,7 @@ struct ButtonsEditorView: View {
                                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                                         .padding(.horizontal, 4).background(Color.accentColor.opacity(0.15), in: Capsule())
                                 }
-                                Text(item.iconOnly ? "Solo ícono" : item.kind.label)
+                                Text(item.iconOnly ? L10n.t("Icon only", "Solo ícono") : item.kind.label)
                                     .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer()
@@ -111,7 +111,7 @@ struct ButtonsEditorView: View {
                     }
                     Spacer()
                     if store.profiles.count > 1 {
-                        Button(role: .destructive) { store.confirmDeleteActiveProfile() } label: { Text("Borrar perfil").font(.caption2) }
+                        Button(role: .destructive) { store.confirmDeleteActiveProfile() } label: { Text(L10n.t("Delete profile", "Borrar perfil")).font(.caption2) }
                             .controlSize(.small)
                     }
                 }
@@ -124,12 +124,12 @@ struct ButtonsEditorView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 11) {
                         HStack(spacing: 8) {
-                            TextField("Nombre", text: Binding(
+                            TextField(L10n.t("Name", "Nombre"), text: Binding(
                                 get: { binding.title.wrappedValue },
                                 set: { binding.title.wrappedValue = $0; store.syncLiveBar() }
                             )).textFieldStyle(.roundedBorder)
 
-                            Toggle("Solo ícono", isOn: Binding(
+                            Toggle(L10n.t("Icon only", "Solo ícono"), isOn: Binding(
                                 get: { binding.iconOnly.wrappedValue },
                                 set: { isCompact in
                                     binding.iconOnly.wrappedValue = isCompact
@@ -139,18 +139,18 @@ struct ButtonsEditorView: View {
                                 }
                             )).toggleStyle(.switch).controlSize(.small)
 
-                            Toggle("Visible", isOn: Binding(
+                            Toggle(L10n.t("Visible", "Visible"), isOn: Binding(
                                 get: { binding.enabled.wrappedValue },
                                 set: { binding.enabled.wrappedValue = $0; store.syncLiveBar() }
                             )).toggleStyle(.switch).controlSize(.small)
 
-                            Button { store.executeButton(binding.wrappedValue) } label: { Label("Probar", systemImage: "play.fill") }
+                            Button { store.executeButton(binding.wrappedValue) } label: { Label(L10n.t("Test", "Probar"), systemImage: "play.fill") }
                                 .buttonStyle(.bordered).controlSize(.small)
                         }
 
                         VStack(alignment: .leading, spacing: 5) {
                             HStack {
-                                Text("Ancho exacto en Touch Bar").font(.caption.weight(.semibold))
+                                Text(L10n.t("Exact width on Touch Bar", "Ancho exacto en Touch Bar")).font(.caption.weight(.semibold))
                                 Spacer()
                                 Text("\(Int(binding.width.wrappedValue)) px").font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(Color.accentColor)
                             }
@@ -169,7 +169,7 @@ struct ButtonsEditorView: View {
 
                         VStack(alignment: .leading, spacing: 8) {
                             HStack {
-                                Text("Tipo de acción:").font(.caption.weight(.semibold))
+                                Text(L10n.t("Action type:", "Tipo de acción:")).font(.caption.weight(.semibold))
                                 Picker("", selection: Binding(
                                     get: { binding.kind.wrappedValue },
                                     set: { newKind in
@@ -182,7 +182,7 @@ struct ButtonsEditorView: View {
                                 )) {
                                     ForEach(ShortcutKind.allCases) { k in Text(k.label).tag(k) }
                                 }
-                                .labelsHidden().frame(maxWidth: 230)
+                                .labelsHidden().frame(maxWidth: 230).id(store.appLanguage)
                                 Spacer()
                             }
                             ShortcutConfigEditor(store: store, binding: binding)
@@ -191,9 +191,9 @@ struct ButtonsEditorView: View {
 
                         VStack(alignment: .leading, spacing: 7) {
                             HStack {
-                                StudioSectionLabel(text: "COLOR DE LA TECLA", symbol: "paintpalette.fill")
+                                StudioSectionLabel(text: L10n.t("KEY COLOR", "COLOR DE LA TECLA"), symbol: "paintpalette.fill")
                                 Spacer()
-                                ColorPicker("Libre:", selection: Binding(
+                                ColorPicker(L10n.t("Custom:", "Libre:"), selection: Binding(
                                     get: { binding.color.wrappedValue.swiftColor },
                                     set: { binding.color.wrappedValue = RGBAColor.fromSwiftColor($0); store.syncLiveBar() }
                                 ), supportsOpacity: false).controlSize(.small)
@@ -206,12 +206,12 @@ struct ButtonsEditorView: View {
 
                         VStack(alignment: .leading, spacing: 7) {
                             HStack(spacing: 6) {
-                                StudioSectionLabel(text: "ÍCONO", symbol: "sparkles")
+                                StudioSectionLabel(text: L10n.t("ICON", "ÍCONO"), symbol: "sparkles")
                                 Spacer()
                                 Button("App…") { store.pickAppIconOnly(for: binding.wrappedValue.id) }.buttonStyle(.bordered).controlSize(.small)
-                                Button("Imagen…") { store.pickCustomImageIcon(for: binding.wrappedValue.id) }.buttonStyle(.bordered).controlSize(.small)
+                                Button(L10n.t("Image…", "Imagen…")) { store.pickCustomImageIcon(for: binding.wrappedValue.id) }.buttonStyle(.bordered).controlSize(.small)
                                 if binding.customIconBase64.wrappedValue != nil {
-                                    Button("Símbolo") { binding.customIconBase64.wrappedValue = nil; store.syncLiveBar() }.buttonStyle(.bordered).controlSize(.small)
+                                    Button(L10n.t("Symbol", "Símbolo")) { binding.customIconBase64.wrappedValue = nil; store.syncLiveBar() }.buttonStyle(.bordered).controlSize(.small)
                                 }
                             }
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8), spacing: 6) {
@@ -245,7 +245,7 @@ struct ButtonsEditorView: View {
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "plus.circle").font(.title).foregroundStyle(.secondary)
-                    Text("Pulsa «Nuevo» para agregar un botón a este perfil").font(.caption).foregroundStyle(.secondary)
+                    Text(L10n.t("Click “New” to add a button to this profile", "Pulsa «Nuevo» para agregar un botón a este perfil")).font(.caption).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }
@@ -257,26 +257,28 @@ struct ProfileInspectorView: View {
     @ObservedObject var store: TouchBarStore
     @Binding var profile: TouchBarProfile
 
-    private let profileSymbols: [(String, String)] = [
-        ("sparkles", "Principal"), ("video.fill", "Reuniones"), ("macwindow.on.rectangle", "Ventanas"), ("briefcase.fill", "Trabajo"),
-        ("laptopcomputer", "Dev"), ("gamecontroller.fill", "Juegos"), ("music.note", "Música"), ("paintbrush.fill", "Diseño"),
-        ("hammer.fill", "Herramientas"), ("terminal.fill", "Terminal"), ("book.fill", "Lectura"), ("graduationcap.fill", "Estudio"),
-        ("house.fill", "Inicio"), ("bolt.fill", "Rápido"), ("star.fill", "Favorito"), ("flame.fill", "Foco"),
-        ("heart.fill", "Personal"), ("globe", "Web"), ("brain.head.profile", "IA"), ("waveform", "Audio"),
-        ("camera.fill", "Media"), ("folder.fill", "Archivos"), ("gearshape.fill", "Sistema"), ("square.stack.3d.up", "Perfil")
-    ]
+    private var profileSymbols: [(String, String)] {
+        [
+            ("sparkles", L10n.t("Main", "Principal")), ("video.fill", L10n.t("Meetings", "Reuniones")), ("macwindow.on.rectangle", L10n.t("Windows", "Ventanas")), ("briefcase.fill", L10n.t("Work", "Trabajo")),
+            ("laptopcomputer", "Dev"), ("gamecontroller.fill", L10n.t("Gaming", "Juegos")), ("music.note", L10n.t("Music", "Música")), ("paintbrush.fill", L10n.t("Design", "Diseño")),
+            ("hammer.fill", L10n.t("Tools", "Herramientas")), ("terminal.fill", "Terminal"), ("book.fill", L10n.t("Reading", "Lectura")), ("graduationcap.fill", L10n.t("Study", "Estudio")),
+            ("house.fill", L10n.t("Home", "Inicio")), ("bolt.fill", L10n.t("Quick", "Rápido")), ("star.fill", L10n.t("Favorite", "Favorito")), ("flame.fill", L10n.t("Focus", "Foco")),
+            ("heart.fill", "Personal"), ("globe", "Web"), ("brain.head.profile", L10n.t("AI", "IA")), ("waveform", "Audio"),
+            ("camera.fill", "Media"), ("folder.fill", L10n.t("Files", "Archivos")), ("gearshape.fill", L10n.t("System", "Sistema")), ("square.stack.3d.up", L10n.t("Profile", "Perfil"))
+        ]
+    }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 11) {
                 HStack(spacing: 8) {
-                    Text("Perfil:").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                    TextField("Nombre del perfil", text: Binding(
+                    Text(L10n.t("Profile:", "Perfil:")).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                    TextField(L10n.t("Profile name", "Nombre del perfil"), text: Binding(
                         get: { profile.name },
                         set: { profile.name = $0; store.syncLiveBar() }
                     )).textFieldStyle(.roundedBorder)
 
-                    Toggle("Solo ícono", isOn: Binding(
+                    Toggle(L10n.t("Icon only", "Solo ícono"), isOn: Binding(
                         get: { profile.effectiveIconOnly },
                         set: { compact in
                             profile.iconOnly = compact
@@ -286,7 +288,7 @@ struct ProfileInspectorView: View {
                         }
                     )).toggleStyle(.switch).controlSize(.small)
 
-                    Toggle("Mostrar", isOn: Binding(
+                    Toggle(L10n.t("Show", "Mostrar"), isOn: Binding(
                         get: { store.showProfileSwitcher },
                         set: { store.showProfileSwitcher = $0; store.syncLiveBar(forceRePresent: true) }
                     )).toggleStyle(.switch).controlSize(.small)
@@ -294,7 +296,7 @@ struct ProfileInspectorView: View {
 
                 VStack(alignment: .leading, spacing: 5) {
                     HStack {
-                        Text("Ancho del botón de perfil en Touch Bar").font(.caption.weight(.semibold))
+                        Text(L10n.t("Profile button width on Touch Bar", "Ancho del botón de perfil en Touch Bar")).font(.caption.weight(.semibold))
                         Spacer()
                         Text("\(Int(profile.effectiveWidth)) px").font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(Color.accentColor)
                     }
@@ -313,7 +315,7 @@ struct ProfileInspectorView: View {
 
                 VStack(alignment: .leading, spacing: 6) {
                     HStack {
-                        Toggle("Color personalizado del perfil", isOn: Binding(
+                        Toggle(L10n.t("Custom profile color", "Color personalizado del perfil"), isOn: Binding(
                             get: { profile.effectiveUseCustomColor },
                             set: { enabled in
                                 profile.useCustomColor = enabled
@@ -323,12 +325,12 @@ struct ProfileInspectorView: View {
                         )).toggleStyle(.switch).controlSize(.small).font(.caption.weight(.semibold))
                         Spacer()
                         if profile.effectiveUseCustomColor {
-                            ColorPicker("Libre:", selection: Binding(
+                            ColorPicker(L10n.t("Custom:", "Libre:"), selection: Binding(
                                 get: { profile.effectiveColor.swiftColor },
                                 set: { profile.color = RGBAColor.fromSwiftColor($0); store.syncLiveBar() }
                             ), supportsOpacity: false).controlSize(.small)
                         } else {
-                            Text("Usa el color del tema").font(.caption2).foregroundStyle(.secondary)
+                            Text(L10n.t("Uses theme color", "Usa el color del tema")).font(.caption2).foregroundStyle(.secondary)
                         }
                     }
                     if profile.effectiveUseCustomColor {
@@ -341,12 +343,12 @@ struct ProfileInspectorView: View {
 
                 VStack(alignment: .leading, spacing: 7) {
                     HStack(spacing: 6) {
-                        StudioSectionLabel(text: "ÍCONO DEL PERFIL", symbol: "sparkles")
+                        StudioSectionLabel(text: L10n.t("PROFILE ICON", "ÍCONO DEL PERFIL"), symbol: "sparkles")
                         Spacer()
                         Button("App…") { store.pickProfileAppIcon() }.buttonStyle(.bordered).controlSize(.small)
-                        Button("Imagen…") { store.pickProfileImageIcon() }.buttonStyle(.bordered).controlSize(.small)
+                        Button(L10n.t("Image…", "Imagen…")) { store.pickProfileImageIcon() }.buttonStyle(.bordered).controlSize(.small)
                         if profile.customIconBase64 != nil {
-                            Button("Símbolo") { profile.customIconBase64 = nil; store.syncLiveBar() }.buttonStyle(.bordered).controlSize(.small)
+                            Button(L10n.t("Symbol", "Símbolo")) { profile.customIconBase64 = nil; store.syncLiveBar() }.buttonStyle(.bordered).controlSize(.small)
                         }
                     }
                     LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8), spacing: 6) {
@@ -371,17 +373,17 @@ struct ProfileInspectorView: View {
                 }
 
                 HStack(spacing: 8) {
-                    Button { store.moveActiveProfile(direction: -1) } label: { Label("Mover izq.", systemImage: "arrow.left") }
+                    Button { store.moveActiveProfile(direction: -1) } label: { Label(L10n.t("Move left", "Mover izq."), systemImage: "arrow.left") }
                         .buttonStyle(.bordered).controlSize(.small)
                         .disabled(store.activeProfileIndex <= 0)
-                    Button { store.moveActiveProfile(direction: 1) } label: { Label("Mover der.", systemImage: "arrow.right") }
+                    Button { store.moveActiveProfile(direction: 1) } label: { Label(L10n.t("Move right", "Mover der."), systemImage: "arrow.right") }
                         .buttonStyle(.bordered).controlSize(.small)
                         .disabled(store.activeProfileIndex >= store.profiles.count - 1)
-                    Button { store.duplicateActiveProfile() } label: { Label("Duplicar", systemImage: "plus.square.on.square") }
+                    Button { store.duplicateActiveProfile() } label: { Label(L10n.t("Duplicate", "Duplicar"), systemImage: "plus.square.on.square") }
                         .buttonStyle(.bordered).controlSize(.small)
                     Spacer()
                     if store.profiles.count > 1 {
-                        Button(role: .destructive) { store.confirmDeleteActiveProfile() } label: { Label("Borrar perfil", systemImage: "trash") }
+                        Button(role: .destructive) { store.confirmDeleteActiveProfile() } label: { Label(L10n.t("Delete profile", "Borrar perfil"), systemImage: "trash") }
                             .buttonStyle(.bordered).controlSize(.small)
                     }
                 }
@@ -418,12 +420,12 @@ struct ShortcutConfigEditor: View {
                     if !store.installedApps.contains(binding.targetValue) && !binding.targetValue.isEmpty { Text(binding.targetValue).tag(binding.targetValue) }
                     ForEach(store.installedApps, id: \.self) { app in Text(app).tag(app) }
                 }.labelsHidden()
-                Button("Elegir…") { store.pickFileOrApp(for: binding.id, appsOnly: true) }.buttonStyle(.bordered).controlSize(.small)
+                Button(L10n.t("Choose…", "Elegir…")) { store.pickFileOrApp(for: binding.id, appsOnly: true) }.buttonStyle(.bordered).controlSize(.small)
             }
         case .fileOrFolder:
             HStack(spacing: 8) {
-                TextField("Ruta", text: Binding(get: { binding.targetValue }, set: { binding.targetValue = $0; binding.rebuildScriptFromShortcut(); store.scheduleSave() })).textFieldStyle(.roundedBorder)
-                Button("Elegir…") { store.pickFileOrApp(for: binding.id, appsOnly: false) }.buttonStyle(.bordered).controlSize(.small)
+                TextField(L10n.t("Path", "Ruta"), text: Binding(get: { binding.targetValue }, set: { binding.targetValue = $0; binding.rebuildScriptFromShortcut(); store.scheduleSave() })).textFieldStyle(.roundedBorder)
+                Button(L10n.t("Choose…", "Elegir…")) { store.pickFileOrApp(for: binding.id, appsOnly: false) }.buttonStyle(.bordered).controlSize(.small)
             }
         case .webURL:
             HStack(spacing: 6) {
@@ -441,14 +443,14 @@ struct ShortcutConfigEditor: View {
                 }
             )) {
                 ForEach(WindowSnapAction.allCases) { s in Label(s.label, systemImage: s.sfSymbol).tag(s) }
-            }.labelsHidden()
+            }.labelsHidden().id(store.appLanguage)
         case .hotkey:
             HStack(spacing: 8) {
                 Toggle("⌘", isOn: Binding(get: { binding.hotkeyCmd }, set: { binding.hotkeyCmd = $0; binding.rebuildScriptFromShortcut(); store.scheduleSave() }))
                 Toggle("⇧", isOn: Binding(get: { binding.hotkeyShift }, set: { binding.hotkeyShift = $0; binding.rebuildScriptFromShortcut(); store.scheduleSave() }))
                 Toggle("⌥", isOn: Binding(get: { binding.hotkeyOpt }, set: { binding.hotkeyOpt = $0; binding.rebuildScriptFromShortcut(); store.scheduleSave() }))
                 Toggle("⌃", isOn: Binding(get: { binding.hotkeyCtrl }, set: { binding.hotkeyCtrl = $0; binding.rebuildScriptFromShortcut(); store.scheduleSave() }))
-                TextField("Tecla", text: Binding(get: { binding.hotkeyKey }, set: { binding.hotkeyKey = $0; binding.rebuildScriptFromShortcut(); store.scheduleSave() })).textFieldStyle(.roundedBorder).frame(width: 72)
+                TextField(L10n.t("Key", "Tecla"), text: Binding(get: { binding.hotkeyKey }, set: { binding.hotkeyKey = $0; binding.rebuildScriptFromShortcut(); store.scheduleSave() })).textFieldStyle(.roundedBorder).frame(width: 72)
             }
         case .macShortcut:
             Picker("", selection: Binding(

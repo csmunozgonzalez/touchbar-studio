@@ -1,16 +1,23 @@
 # Changelog
 
-Todos los cambios relevantes de **TouchBar Studio** se documentan en este archivo siguiendo [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y [Versionado Semántico](https://semver.org/).
+All notable changes to **TouchBar Studio** are documented in this file following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
+
+## [1.1.0] - 2026-12-11
+
+### Added
+- **Full Bilingual Support (English + Spanish):** Automatic macOS system language detection (`Auto (macOS)`) plus an instant live language switcher (`🌐 EN / ES / Auto`) in both the studio titlebar and the **System** tab — zero restart required.
+- **Localized Touch Bar & System UI:** Every editor view, Touch Bar overlay (*Back*, *Volume*, *Display / Bar / Keyboard* brightness modes, *Clipboard* & *Mini To-Do* pickers), menu bar item, macOS notification, date/clock locale, and fresh-install default profile adapts to the active language.
+- **Bilingual 1-Tap Autocorrect:** `AutocorrectHelper` now checks spelling in the active primary language (`en` or `es`) while safely preserving valid words from the secondary language and technical/code identifiers.
 
 ## [1.0.0] - 2026-12-11
 
-### Añadido
-- **Motor nativo de Touch Bar (`LiveTouchBarEngine`):** barra modal de ancho completo (`1004 px`) o con Control Strip (`685 px`), botones con ancho exacto en píxeles (`34–180 px`), íconos reales de apps macOS e imágenes personalizadas.
-- **Diseño esculpido y UI de estudio:** teclas con micro-degradado vertical y brillo especular superior, ventana transparente de cristal, navegación flotante tipo píldora y vista previa en chasis de aluminio maquinado.
-- **Perfiles personalizables:** crear, duplicar, reordenar y editar nombre, ícono, color y ancho del selector de perfil en 1 toque.
-- **Barra derecha personalizable:** reordenar, ocultar, cambiar ancho, color e ícono de controles fijos y acciones permanentes en todos los perfiles.
-- **Brillo triple al tocar el sol:** regulador en vivo para **Pantalla** (`DisplayServices`), **Barra OLED** (atenuación real `15%–100%`) y **Teclado** (`KeyboardBrightnessClient`).
-- **6 Mini-Apps integradas:** Pomodoro Pro, Cafeína ☕, Cronómetro, Clima en vivo, Mini Tareas táctiles e Historial de Portapapeles con selector táctil en la Touch Bar.
-- **Animación de reposo:** 5 estilos animados (*Aurora Fluida*, *Olas de Neón*, *Partículas*, *Ecualizador*, *Reloj Zen*), 5 paletas, velocidad ajustable y despertar instantáneo.
-- **Productividad nativa:** gestión de ventanas con `AXUIElement` (*Izq*, *Der*, *Max*, *Centro*, *Pantalla completa*), corrector ortográfico universal (`NSSpellChecker`), 6 formatos de hora y nombre de canción con desplazamiento suave (*Marquee*).
-- **Respaldo y sistema:** inicio automático en segundo plano (`LaunchAgent` portable) y exportación/importación JSON.
+### Added
+- **Native Touch Bar Engine (`LiveTouchBarEngine`):** Full-width modal bar (`1004 px`) or Control Strip mode (`685 px`), exact pixel button widths (`34–180 px`), real macOS app icons, and custom images.
+- **Sculpted Keycap Design & Studio UI:** Tactile keycaps with micro-gradients and top specular rim lighting, transparent glass titlebar, floating pill navigation, and machined aluminum live preview deck.
+- **Customizable Profiles:** Create, duplicate, reorder, and customize each profile's name, icon, color, and Touch Bar width in 1 tap.
+- **Customizable Right Dock:** Reorder, toggle, resize, tint, and customize icons for system controls and permanent actions across all profiles.
+- **3-in-1 Brightness Controller:** Tap the sun icon for live **Display** (`DisplayServices`), **Touch Bar OLED** (`15%–100%` real dimming), and **Keyboard Backlight** (`KeyboardBrightnessClient`) sliders.
+- **6 Built-in Mini-Apps:** Pomodoro Pro, Caffeine ☕, Stopwatch, Live Weather, Touch Mini To-Do, and Clipboard History with a 4-slot Touch Bar picker.
+- **Idle Animations:** 5 Core Graphics screensavers (*Fluid Aurora*, *Neon Waves*, *Particles*, *Equalizer*, *Zen Clock*), 5 palettes, adjustable speed, and instant wake.
+- **Native Productivity:** `AXUIElement` window snapping (*Left*, *Right*, *Maximize*, *Center*, *Full Screen*), universal spell-check autocorrect, 6 clock formats, and pixel-smooth scrolling Now Playing marquee.
+- **System & Backup:** Portable background LaunchAgent (`Launch at Login`) and JSON configuration export/import.

@@ -28,7 +28,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Download v1.0.0</strong></a>
+    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Download v1.1.0</strong></a>
     ·
     <a href="#features">Features</a>
     ·
@@ -57,7 +57,8 @@ Most MacBook Pro Touch Bars sit dimmed or stuck showing default function keys. T
 | **3-in-1 Brightness Controller ☀️** | Tap the sun icon to switch between **Display** (`DisplayServices`), **Touch Bar OLED** (real dimming from `15%–100%`), and **Keyboard Backlight** (`KeyboardBrightnessClient`) on one wide slider. |
 | **6 Built-in Mini-Apps** | **Pomodoro Pro** (sounds, pause, auto-break & daily session count), **Caffeine ☕** (`caffeinate`), **Stopwatch**, **Live Weather**, **Touch Mini To-Do**, and **Clipboard History** with a 4-slot Touch Bar picker. |
 | **Idle Animations** | 5 Core Graphics idle screensavers (*Fluid Aurora*, *Neon Waves*, *Particles*, *Equalizer*, *Zen Clock*) with 5 palettes, adjustable speed, and instant wake on touch or keypress. |
-| **Native Productivity** | **Window Snapping** (`AXUIElement`: *Left, Right, Maximize, Center, Full Screen*), **universal ES/EN spell-check autocorrect**, **6 clock formats**, and a smooth pixel-scrolling **Now Playing marquee** for Spotify & Apple Music. |
+| **Native Productivity** | **Window Snapping** (`AXUIElement`: *Left, Right, Maximize, Center, Full Screen*), **universal EN/ES spell-check autocorrect**, **6 clock formats**, and a smooth pixel-scrolling **Now Playing marquee** for Spotify & Apple Music. |
+| **Bilingual (EN / ES)** | Auto-detects your macOS language with an instant live **English / Español** switcher right in the studio titlebar — no restart required. |
 
 ---
 

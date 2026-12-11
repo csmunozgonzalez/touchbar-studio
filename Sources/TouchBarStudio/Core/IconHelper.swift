@@ -6,25 +6,27 @@ import AppKit
 // MARK: - Icon Helper
 
 enum IconHelper {
-    static let sfChoices: [(String, String)] = [
-        ("gearshape", "Sistema"),
-        ("cpu", "CPU"),
-        ("mic.fill", "Micrófono"),
-        ("folder.fill", "Carpeta"),
-        ("terminal.fill", "Terminal"),
-        ("circle.lefthalf.filled", "Tema"),
-        ("sparkles", "IA"),
-        ("globe", "Web"),
-        ("keyboard", "Atajo"),
-        ("bolt.fill", "Acción"),
-        ("timer", "Pomodoro"),
-        ("play.fill", "Play"),
-        ("camera.fill", "Captura"),
-        ("lock.fill", "Bloquear"),
-        ("rectangle.lefthalf.filled", "Ventana Izq"),
-        ("rectangle.righthalf.filled", "Ventana Der"),
-        ("textformat.abc.dottedunderline", "Ortografía")
-    ]
+    static var sfChoices: [(String, String)] {
+        [
+            ("gearshape", L10n.t("System", "Sistema")),
+            ("cpu", "CPU"),
+            ("mic.fill", L10n.t("Microphone", "Micrófono")),
+            ("folder.fill", L10n.t("Folder", "Carpeta")),
+            ("terminal.fill", "Terminal"),
+            ("circle.lefthalf.filled", L10n.t("Theme", "Tema")),
+            ("sparkles", L10n.t("AI", "IA")),
+            ("globe", "Web"),
+            ("keyboard", L10n.t("Shortcut", "Atajo")),
+            ("bolt.fill", L10n.t("Action", "Acción")),
+            ("timer", "Pomodoro"),
+            ("play.fill", "Play"),
+            ("camera.fill", L10n.t("Screenshot", "Captura")),
+            ("lock.fill", L10n.t("Lock", "Bloquear")),
+            ("rectangle.lefthalf.filled", L10n.t("Left Half", "Ventana Izq")),
+            ("rectangle.righthalf.filled", L10n.t("Right Half", "Ventana Der")),
+            ("textformat.abc.dottedunderline", L10n.t("Spell Check", "Ortografía"))
+        ]
+    }
 
     static func pngData(from image: NSImage, pixels: Int = 64) -> Data? {
         guard let rep = NSBitmapImageRep(

@@ -14,12 +14,14 @@ struct ContentView: View {
         }
     }
 
-    private let navTabs: [(Int, String, String)] = [
-        (0, "Botones", "rectangle.compress.vertical"),
-        (1, "Derecha", "sidebar.right"),
-        (2, "Mini-Apps", "square.grid.2x2.fill"),
-        (3, "Sistema", "sparkles")
-    ]
+    private var navTabs: [(Int, String, String)] {
+        [
+            (0, L10n.t("Buttons", "Botones"), "rectangle.compress.vertical"),
+            (1, L10n.t("Right Dock", "Derecha"), "sidebar.right"),
+            (2, "Mini-Apps", "square.grid.2x2.fill"),
+            (3, L10n.t("System", "Sistema"), "sparkles")
+        ]
+    }
 
     var body: some View {
         ZStack {
@@ -67,13 +69,13 @@ struct ContentView: View {
                                 Text("TouchBar Studio")
                                     .font(.system(size: 14, weight: .bold))
                                     .tracking(-0.3)
-                                Text("v1.0")
+                                Text("v1.1")
                                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                                     .padding(.horizontal, 5).padding(.vertical, 1.5)
                                     .background(Color.accentColor.opacity(0.14), in: Capsule())
                                     .foregroundStyle(Color.accentColor)
                             }
-                            Text("Control nativo de tu Touch Bar")
+                            Text(L10n.t("Native Touch Bar control center", "Control nativo de tu Touch Bar"))
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundStyle(.secondary)
                         }
@@ -113,6 +115,35 @@ struct ContentView: View {
 
                     Spacer()
 
+                    // Compact Language Switcher Menu (Auto / English / Español)
+                    Menu {
+                        ForEach(AppLanguage.allCases) { lang in
+                            Button {
+                                store.setLanguage(lang)
+                            } label: {
+                                if store.appLanguage == lang {
+                                    Label(lang.displayName, systemImage: "checkmark")
+                                } else {
+                                    Text(lang.displayName)
+                                }
+                            }
+                        }
+                    } label: {
+                        HStack(spacing: 3) {
+                            Image(systemName: "globe")
+                                .font(.system(size: 11, weight: .semibold))
+                            Text(L10n.isSpanish ? "ES" : "EN")
+                                .font(.system(size: 10, weight: .bold, design: .monospaced))
+                        }
+                        .padding(.horizontal, 8)
+                        .frame(height: 28)
+                        .background(.regularMaterial, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.7))
+                    }
+                    .menuStyle(.borderlessButton)
+                    .fixedSize()
+                    .help(L10n.t("Language: \(store.appLanguage.displayName)", "Idioma: \(store.appLanguage.displayName)"))
+
                     // Compact Appearance Cycle Button
                     Button {
                         let all = AppAppearanceMode.allCases
@@ -129,7 +160,7 @@ struct ContentView: View {
                             .overlay(Circle().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.7))
                     }
                     .buttonStyle(PremiumPressStyle())
-                    .help("Apariencia de la ventana: \(store.appAppearance.rawValue)")
+                    .help(L10n.t("Window appearance: \(store.appAppearance.localizedName)", "Apariencia de la ventana: \(store.appAppearance.localizedName)"))
 
                     // Prominent Refresh Pill
                     Button {
@@ -138,11 +169,14 @@ struct ContentView: View {
                         store.saveConfigImmediate()
                         store.syncLiveBar(forceRePresent: true)
                         let fmt = DateFormatter(); fmt.dateFormat = "HH:mm:ss"
-                        store.statusMessage = "Barra reactivada y refrescada (\(fmt.string(from: Date())))"
+                        store.statusMessage = L10n.t(
+                            "Touch Bar reactivated and refreshed (\(fmt.string(from: Date())))",
+                            "Barra reactivada y refrescada (\(fmt.string(from: Date())))"
+                        )
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .bold))
-                            Text("Refrescar").font(.system(size: 11.5, weight: .semibold))
+                            Text(L10n.t("Refresh", "Refrescar")).font(.system(size: 11.5, weight: .semibold))
                         }
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .foregroundStyle(.white)
@@ -184,7 +218,7 @@ struct ContentView: View {
                     if store.accessibilityGranted {
                         HStack(spacing: 4) {
                             Image(systemName: "checkmark.shield.fill").font(.system(size: 10))
-                            Text("Accesibilidad activa").font(.system(size: 10.5, weight: .semibold))
+                            Text(L10n.t("Accessibility active", "Accesibilidad activa")).font(.system(size: 10.5, weight: .semibold))
                         }
                         .foregroundStyle(.green)
                         .padding(.horizontal, 8).padding(.vertical, 3)
@@ -193,7 +227,7 @@ struct ContentView: View {
                         Button { store.openAccessibilitySettings() } label: {
                             HStack(spacing: 4) {
                                 Image(systemName: "hand.raised.fill").font(.system(size: 10))
-                                Text("Activar Accesibilidad").font(.system(size: 10.5, weight: .semibold))
+                                Text(L10n.t("Enable Accessibility", "Activar Accesibilidad")).font(.system(size: 10.5, weight: .semibold))
                             }
                             .foregroundStyle(.orange)
                             .padding(.horizontal, 8).padding(.vertical, 3)

@@ -17,38 +17,38 @@ struct RightDockEditorView: View {
         HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("Fijos (Derecha)").font(.caption.weight(.semibold))
+                    Text(L10n.t("Pinned (Right)", "Fijos (Derecha)")).font(.caption.weight(.semibold))
                     Spacer()
                     Menu {
-                        Section("Acciones fijas (en todos los perfiles)") {
-                            Button { store.addRightWidget(kind: .autocorrect) } label: { Label("Corregir texto (Ortografía)", systemImage: "textformat.abc.dottedunderline") }
-                            Button { store.addRightWidget(kind: .screenshot) } label: { Label("Captura de pantalla", systemImage: "camera.fill") }
-                            Button { store.addRightWidget(kind: .lock) } label: { Label("Bloquear pantalla", systemImage: "lock.fill") }
-                            Button { store.addRightWidget(kind: .pinnedApp) } label: { Label("App fija…", systemImage: "app.badge") }
-                            Button { store.addRightWidget(kind: .pinnedScript) } label: { Label("Script fijo (zsh)", systemImage: "terminal.fill") }
+                        Section(L10n.t("Pinned actions (all profiles)", "Acciones fijas (en todos los perfiles)")) {
+                            Button { store.addRightWidget(kind: .autocorrect) } label: { Label(L10n.t("Spell Check (Autocorrect)", "Corregir texto (Ortografía)"), systemImage: "textformat.abc.dottedunderline") }
+                            Button { store.addRightWidget(kind: .screenshot) } label: { Label(L10n.t("Screenshot", "Captura de pantalla"), systemImage: "camera.fill") }
+                            Button { store.addRightWidget(kind: .lock) } label: { Label(L10n.t("Lock Screen", "Bloquear pantalla"), systemImage: "lock.fill") }
+                            Button { store.addRightWidget(kind: .pinnedApp) } label: { Label(L10n.t("Pinned App…", "App fija…"), systemImage: "app.badge") }
+                            Button { store.addRightWidget(kind: .pinnedScript) } label: { Label(L10n.t("Pinned Script (zsh)", "Script fijo (zsh)"), systemImage: "terminal.fill") }
                         }
                         Divider()
-                        Section("Mini-Apps integradas") {
+                        Section(L10n.t("Built-in Mini-Apps", "Mini-Apps integradas")) {
                             Button { store.addRightWidget(kind: .pomodoro) } label: { Label("Pomodoro Pro", systemImage: "timer") }
-                            Button { store.addRightWidget(kind: .caffeine) } label: { Label("Cafeína (Mantener despierto)", systemImage: "cup.and.saucer.fill") }
-                            Button { store.addRightWidget(kind: .stopwatch) } label: { Label("Cronómetro", systemImage: "stopwatch") }
-                            Button { store.addRightWidget(kind: .clipboard) } label: { Label("Portapapeles (selector)", systemImage: "doc.on.clipboard") }
-                            Button { store.addRightWidget(kind: .todo) } label: { Label("Mini Tareas", systemImage: "checklist") }
-                            Button { store.addRightWidget(kind: .weather) } label: { Label("Clima en vivo", systemImage: "cloud.sun.fill") }
+                            Button { store.addRightWidget(kind: .caffeine) } label: { Label(L10n.t("Caffeine (Keep Awake)", "Cafeína (Mantener despierto)"), systemImage: "cup.and.saucer.fill") }
+                            Button { store.addRightWidget(kind: .stopwatch) } label: { Label(L10n.t("Stopwatch", "Cronómetro"), systemImage: "stopwatch") }
+                            Button { store.addRightWidget(kind: .clipboard) } label: { Label(L10n.t("Clipboard (picker)", "Portapapeles (selector)"), systemImage: "doc.on.clipboard") }
+                            Button { store.addRightWidget(kind: .todo) } label: { Label(L10n.t("Mini To-Do", "Mini Tareas"), systemImage: "checklist") }
+                            Button { store.addRightWidget(kind: .weather) } label: { Label(L10n.t("Live Weather", "Clima en vivo"), systemImage: "cloud.sun.fill") }
                         }
                         Divider()
-                        Section("Controles del sistema") {
-                            Button { store.addRightWidget(kind: .mic) } label: { Label("Micrófono en vivo", systemImage: "mic.fill") }
-                            Button { store.addRightWidget(kind: .volume) } label: { Label("Volumen (deslizador)", systemImage: "speaker.wave.2") }
-                            Button { store.addRightWidget(kind: .brightness) } label: { Label("Brillo (Pantalla/Barra/Teclado)", systemImage: "sun.max") }
-                            Button { store.addRightWidget(kind: .battery) } label: { Label("Batería %", systemImage: "battery.75percent") }
-                            Button { store.addRightWidget(kind: .clock) } label: { Label("Reloj", systemImage: "clock") }
-                            Button { store.addRightWidget(kind: .media) } label: { Label("Música en reproducción", systemImage: "music.note") }
-                            Button { store.addRightWidget(kind: .cpu) } label: { Label("Monitor CPU %", systemImage: "cpu") }
-                            Button { store.addRightWidget(kind: .close) } label: { Label("Ocultar barra (✕)", systemImage: "xmark") }
+                        Section(L10n.t("System Controls", "Controles del sistema")) {
+                            Button { store.addRightWidget(kind: .mic) } label: { Label(L10n.t("Live Microphone", "Micrófono en vivo"), systemImage: "mic.fill") }
+                            Button { store.addRightWidget(kind: .volume) } label: { Label(L10n.t("Volume (slider)", "Volumen (deslizador)"), systemImage: "speaker.wave.2") }
+                            Button { store.addRightWidget(kind: .brightness) } label: { Label(L10n.t("Brightness (Display/Bar/Keyboard)", "Brillo (Pantalla/Barra/Teclado)"), systemImage: "sun.max") }
+                            Button { store.addRightWidget(kind: .battery) } label: { Label(L10n.t("Battery %", "Batería %"), systemImage: "battery.75percent") }
+                            Button { store.addRightWidget(kind: .clock) } label: { Label(L10n.t("Clock", "Reloj"), systemImage: "clock") }
+                            Button { store.addRightWidget(kind: .media) } label: { Label(L10n.t("Now Playing", "Música en reproducción"), systemImage: "music.note") }
+                            Button { store.addRightWidget(kind: .cpu) } label: { Label(L10n.t("CPU Monitor %", "Monitor CPU %"), systemImage: "cpu") }
+                            Button { store.addRightWidget(kind: .close) } label: { Label(L10n.t("Hide bar (✕)", "Ocultar barra (✕)"), systemImage: "xmark") }
                         }
                     } label: {
-                        Label("Agregar", systemImage: "plus")
+                        Label(L10n.t("Add", "Agregar"), systemImage: "plus")
                     }
                     .menuStyle(.borderedButton).controlSize(.small)
                 }
@@ -79,7 +79,9 @@ struct RightDockEditorView: View {
                                         .font(.system(size: 9, weight: .semibold, design: .monospaced))
                                         .padding(.horizontal, 4).background(Color.accentColor.opacity(0.15), in: Capsule())
                                 }
-                                Text(item.enabled ? (item.useCustomColor ? "Color propio" : "Color del tema") : "Oculto")
+                                Text(item.enabled
+                                    ? (item.useCustomColor ? L10n.t("Custom color", "Color propio") : L10n.t("Theme color", "Color del tema"))
+                                    : L10n.t("Hidden", "Oculto"))
                                     .font(.caption2).foregroundStyle(.secondary).lineLimit(1)
                             }
                             Spacer()
@@ -103,7 +105,7 @@ struct RightDockEditorView: View {
                         Button(role: .destructive) { store.deleteRightWidget(id: id) } label: { Image(systemName: "trash") }.controlSize(.small)
                     }
                     Spacer()
-                    Button("Restaurar") { store.resetRightWidgetsDefault() }.font(.caption2).controlSize(.small)
+                    Button(L10n.t("Reset", "Restaurar")) { store.resetRightWidgetsDefault() }.font(.caption2).controlSize(.small)
                 }
             }
             .frame(width: 235)
@@ -113,7 +115,7 @@ struct RightDockEditorView: View {
                     VStack(alignment: .leading, spacing: 11) {
                         HStack(spacing: 8) {
                             if binding.wrappedValue.kind.supportsCustomTitle {
-                                TextField("Nombre", text: Binding(
+                                TextField(L10n.t("Name", "Nombre"), text: Binding(
                                     get: { binding.customTitle.wrappedValue.isEmpty ? binding.wrappedValue.displayTitle : binding.customTitle.wrappedValue },
                                     set: { binding.customTitle.wrappedValue = $0; store.syncLiveBar() }
                                 )).textFieldStyle(.roundedBorder)
@@ -123,7 +125,7 @@ struct RightDockEditorView: View {
                                 Spacer()
                             }
 
-                            Toggle("Visible", isOn: Binding(
+                            Toggle(L10n.t("Visible", "Visible"), isOn: Binding(
                                 get: { binding.enabled.wrappedValue },
                                 set: { binding.enabled.wrappedValue = $0; store.syncLiveBar() }
                             )).toggleStyle(.switch).controlSize(.small)
@@ -131,7 +133,7 @@ struct RightDockEditorView: View {
                             Button {
                                 LiveTouchBarEngine.shared.handleRightWidgetTap(binding.wrappedValue, store: store)
                             } label: {
-                                Label("Probar", systemImage: "play.fill")
+                                Label(L10n.t("Test", "Probar"), systemImage: "play.fill")
                             }
                             .buttonStyle(.bordered).controlSize(.small)
                         }
@@ -154,7 +156,7 @@ struct RightDockEditorView: View {
 
                         VStack(alignment: .leading, spacing: 5) {
                             HStack {
-                                Text("Ancho exacto en Touch Bar").font(.caption.weight(.semibold))
+                                Text(L10n.t("Exact width on Touch Bar", "Ancho exacto en Touch Bar")).font(.caption.weight(.semibold))
                                 Spacer()
                                 Text("\(Int(binding.width.wrappedValue)) px").font(.system(size: 12, weight: .bold, design: .monospaced)).foregroundStyle(Color.accentColor)
                             }
@@ -173,7 +175,7 @@ struct RightDockEditorView: View {
 
                         if binding.wrappedValue.kind == .clock {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("Formato de hora").font(.caption.weight(.semibold))
+                                Text(L10n.t("Clock format", "Formato de hora")).font(.caption.weight(.semibold))
                                 Picker("", selection: Binding(
                                     get: { store.clockFormat },
                                     set: { newFmt in
@@ -185,15 +187,15 @@ struct RightDockEditorView: View {
                                         store.syncLiveBar()
                                     }
                                 )) {
-                                    ForEach(ClockFormatOption.allCases) { f in Text(f.rawValue).tag(f) }
-                                }.labelsHidden()
+                                    ForEach(ClockFormatOption.allCases) { f in Text(f.localizedName).tag(f) }
+                                }.labelsHidden().id(store.appLanguage)
                             }
                             .padding(9).background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                         }
 
                         if binding.wrappedValue.kind == .pinnedApp {
                             VStack(alignment: .leading, spacing: 6) {
-                                Text("Aplicación fija").font(.caption.weight(.semibold))
+                                Text(L10n.t("Pinned application", "Aplicación fija")).font(.caption.weight(.semibold))
                                 HStack(spacing: 8) {
                                     Picker("", selection: Binding(
                                         get: { binding.targetValue.wrappedValue },
@@ -206,7 +208,7 @@ struct RightDockEditorView: View {
                                     )) {
                                         ForEach(store.installedApps, id: \.self) { app in Text(app).tag(app) }
                                     }.labelsHidden()
-                                    Button("Elegir…") { store.pickAppForRightWidget(id: binding.wrappedValue.id) }.buttonStyle(.bordered).controlSize(.small)
+                                    Button(L10n.t("Choose…", "Elegir…")) { store.pickAppForRightWidget(id: binding.wrappedValue.id) }.buttonStyle(.bordered).controlSize(.small)
                                 }
                             }
                             .padding(9).background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
@@ -224,18 +226,18 @@ struct RightDockEditorView: View {
 
                         VStack(alignment: .leading, spacing: 6) {
                             HStack {
-                                Toggle("Color personalizado", isOn: Binding(
+                                Toggle(L10n.t("Custom color", "Color personalizado"), isOn: Binding(
                                     get: { binding.useCustomColor.wrappedValue },
                                     set: { binding.useCustomColor.wrappedValue = $0; store.syncLiveBar() }
                                 )).toggleStyle(.switch).controlSize(.small).font(.caption.weight(.semibold))
                                 Spacer()
                                 if binding.useCustomColor.wrappedValue {
-                                    ColorPicker("Libre:", selection: Binding(
+                                    ColorPicker(L10n.t("Custom:", "Libre:"), selection: Binding(
                                         get: { binding.customColor.wrappedValue.swiftColor },
                                         set: { binding.customColor.wrappedValue = RGBAColor.fromSwiftColor($0); store.syncLiveBar() }
                                     ), supportsOpacity: false).controlSize(.small)
                                 } else {
-                                    Text("Sigue el tema de la barra").font(.caption2).foregroundStyle(.secondary)
+                                    Text(L10n.t("Matches bar theme", "Sigue el tema de la barra")).font(.caption2).foregroundStyle(.secondary)
                                 }
                             }
                             if binding.useCustomColor.wrappedValue {
@@ -248,13 +250,13 @@ struct RightDockEditorView: View {
 
                         VStack(alignment: .leading, spacing: 7) {
                             HStack(spacing: 6) {
-                                StudioSectionLabel(text: "ÍCONO PERSONALIZADO", symbol: "sparkles")
+                                StudioSectionLabel(text: L10n.t("CUSTOM ICON", "ÍCONO PERSONALIZADO"), symbol: "sparkles")
                                 Spacer()
                                 if binding.wrappedValue.kind == .pinnedApp || binding.wrappedValue.kind == .pinnedScript {
-                                    Button("Imagen…") { store.pickImageIconForRightWidget(id: binding.wrappedValue.id) }.buttonStyle(.bordered).controlSize(.small)
+                                    Button(L10n.t("Image…", "Imagen…")) { store.pickImageIconForRightWidget(id: binding.wrappedValue.id) }.buttonStyle(.bordered).controlSize(.small)
                                 }
                                 if !binding.customSFSymbol.wrappedValue.isEmpty || binding.customIconBase64.wrappedValue != nil {
-                                    Button("Por defecto") {
+                                    Button(L10n.t("Default", "Por defecto")) {
                                         binding.customSFSymbol.wrappedValue = ""
                                         binding.customIconBase64.wrappedValue = nil
                                         store.syncLiveBar()
@@ -262,10 +264,10 @@ struct RightDockEditorView: View {
                                 }
                             }
                             let rightSymbols: [(String, String)] = [
-                                ("mic.fill", "Mic"), ("speaker.wave.2", "Volumen"), ("sun.max", "Brillo"), ("clock", "Reloj"),
-                                ("battery.75percent", "Batería"), ("music.note", "Música"), ("cpu", "CPU"), ("timer", "Pomodoro"),
-                                ("textformat.abc.dottedunderline", "Corregir"), ("camera.fill", "Captura"), ("lock.fill", "Bloquear"), ("xmark", "Cerrar"),
-                                ("sparkles", "Brillo IA"), ("bolt.fill", "Rápido"), ("gearshape", "Ajustes"), ("star.fill", "Favorito")
+                                ("mic.fill", "Mic"), ("speaker.wave.2", L10n.t("Volume", "Volumen")), ("sun.max", L10n.t("Brightness", "Brillo")), ("clock", L10n.t("Clock", "Reloj")),
+                                ("battery.75percent", L10n.t("Battery", "Batería")), ("music.note", L10n.t("Music", "Música")), ("cpu", "CPU"), ("timer", "Pomodoro"),
+                                ("textformat.abc.dottedunderline", L10n.t("Spell Check", "Corregir")), ("camera.fill", L10n.t("Screenshot", "Captura")), ("lock.fill", L10n.t("Lock", "Bloquear")), ("xmark", L10n.t("Close", "Cerrar")),
+                                ("sparkles", L10n.t("AI Spark", "Brillo IA")), ("bolt.fill", L10n.t("Quick", "Rápido")), ("gearshape", L10n.t("Settings", "Ajustes")), ("star.fill", L10n.t("Favorite", "Favorito"))
                             ]
                             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 8), spacing: 6) {
                                 ForEach(rightSymbols, id: \.0) { sym, label in
@@ -300,7 +302,7 @@ struct RightDockEditorView: View {
             } else {
                 VStack(spacing: 6) {
                     Image(systemName: "sidebar.right").font(.title).foregroundStyle(.secondary)
-                    Text("Selecciona un elemento de la barra derecha para personalizarlo").font(.caption).foregroundStyle(.secondary)
+                    Text(L10n.t("Select a right dock item to customize it", "Selecciona un elemento de la barra derecha para personalizarlo")).font(.caption).foregroundStyle(.secondary)
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             }
         }

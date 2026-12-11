@@ -44,7 +44,7 @@ enum AutocorrectHelper {
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.09) {
                         if pb.changeCount == beforeSecondCopy {
                             isBusy = false
-                            onStatus("No se detectó texto en el campo activo")
+                            onStatus(L10n.t("No text detected in active field", "No se detectó texto en el campo activo"))
                             return
                         }
                         processCopiedText(pb: pb, restoreClipboard: restoreClipboard, onStatus: onStatus)
@@ -62,22 +62,22 @@ enum AutocorrectHelper {
         guard let original = pb.string(forType: .string), !original.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             restoreClipboard()
             isBusy = false
-            onStatus("No se detectó texto para corregir")
+            onStatus(L10n.t("No text detected to check", "No se detectó texto para corregir"))
             return
         }
 
         guard original.count <= 15000 else {
             restoreClipboard()
             isBusy = false
-            onStatus("Texto demasiado largo para corrección instantánea")
+            onStatus(L10n.t("Text is too long for instant spell-check", "Texto demasiado largo para corrección instantánea"))
             return
         }
 
-        let (corrected, fixCount) = autocorrectSpanish(original)
+        let (corrected, fixCount) = autocorrectText(original)
         if fixCount == 0 || corrected == original {
             restoreClipboard()
             isBusy = false
-            onStatus("Texto sin errores detectados")
+            onStatus(L10n.t("No spelling errors found", "Texto sin errores detectados"))
             return
         }
 
@@ -89,7 +89,10 @@ enum AutocorrectHelper {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.28) {
                 restoreClipboard()
                 isBusy = false
-                onStatus("Corregidas \(fixCount) palabra\(fixCount == 1 ? "" : "s")")
+                onStatus(L10n.t(
+                    "Fixed \(fixCount) word\(fixCount == 1 ? "" : "s")",
+                    "Corregidas \(fixCount) palabra\(fixCount == 1 ? "" : "s")"
+                ))
             }
         }
     }
@@ -104,7 +107,9 @@ enum AutocorrectHelper {
         up.post(tap: .cghidEventTap)
     }
 
-    static func autocorrectSpanish(_ text: String) -> (String, Int) {
+    static func autocorrectText(_ text: String) -> (String, Int) {
+        let primaryLang = L10n.primarySpellLanguage
+        let secondaryLang = L10n.secondarySpellLanguage
         let checker = NSSpellChecker.shared
         let ns = text as NSString
         let mutable = NSMutableString(string: text)
@@ -117,7 +122,7 @@ enum AutocorrectHelper {
             let range = checker.checkSpelling(
                 of: text,
                 startingAt: offset,
-                language: "es",
+                language: primaryLang,
                 wrap: false,
                 inSpellDocumentWithTag: 0,
                 wordCount: nil
@@ -144,16 +149,16 @@ enum AutocorrectHelper {
                 if chIsDotConnected(ns, dotIndex: range.location + range.length, before: false) { continue }
             }
 
-            // Preserve valid English words (e.g. Claude, build, commit, file, etc.)
-            let enCheck = checker.checkSpelling(
+            // Preserve valid words in the secondary language (EN/ES bilingual safety)
+            let secondaryCheck = checker.checkSpelling(
                 of: word,
                 startingAt: 0,
-                language: "en",
+                language: secondaryLang,
                 wrap: false,
                 inSpellDocumentWithTag: 0,
                 wordCount: nil
             )
-            if enCheck.location == NSNotFound { continue }
+            if secondaryCheck.location == NSNotFound { continue }
 
             // Preserve capitalized proper nouns mid-sentence
             let isCapitalized = word.first?.isUppercase == true
@@ -165,10 +170,10 @@ enum AutocorrectHelper {
             }()
             if isCapitalized && !isSentenceStart { continue }
 
-            if let corr = checker.correction(forWordRange: range, in: text, language: "es", inSpellDocumentWithTag: 0),
+            if let corr = checker.correction(forWordRange: range, in: text, language: primaryLang, inSpellDocumentWithTag: 0),
                corr != word {
                 replacements.append((range, corr))
-            } else if let guess = checker.guesses(forWordRange: range, in: text, language: "es", inSpellDocumentWithTag: 0)?.first,
+            } else if let guess = checker.guesses(forWordRange: range, in: text, language: primaryLang, inSpellDocumentWithTag: 0)?.first,
                       guess != word {
                 replacements.append((range, guess))
             }

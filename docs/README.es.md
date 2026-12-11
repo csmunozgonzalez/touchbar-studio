@@ -28,7 +28,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Descargar v1.0.0</strong></a>
+    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Descargar v1.1.0</strong></a>
     ·
     <a href="#características">Características</a>
     ·
@@ -53,7 +53,8 @@
 | **Brillo triple ☀️** | Al tocar el sol en la Touch Bar eliges **Pantalla** (`DisplayServices`), **Barra OLED** (atenuación física real `15%–100%`) o **Teclado** (`KeyboardBrightnessClient`) con un solo deslizador amplio. |
 | **6 Mini-Apps integradas** | **Pomodoro Pro** (sonidos, pausa, auto-descanso y contador diario), **Cafeína ☕** (`caffeinate`), **Cronómetro**, **Clima en vivo**, **Mini Tareas táctiles** e **Historial del Portapapeles** con selector táctil de 4 ranuras. |
 | **Animación de reposo** | 5 estilos animados en Core Graphics (*Aurora Fluida*, *Olas de Neón*, *Partículas*, *Ecualizador*, *Reloj Zen*), 5 paletas, velocidad ajustable y despertar instantáneo. |
-| **Productividad nativa** | **Gestión de ventanas** (`AXUIElement`: *Izq, Der, Max, Centro, Pantalla completa*), **corrector ortográfico universal** ES/EN, **6 formatos de hora** y **texto deslizante (*Marquee*)** para Spotify y Apple Music. |
+| **Productividad nativa** | **Gestión de ventanas** (`AXUIElement`: *Izq, Der, Max, Centro, Pantalla completa*), **corrector ortográfico universal** EN/ES, **6 formatos de hora** y **texto deslizante (*Marquee*)** para Spotify y Apple Music. |
+| **Bilingüe (EN / ES)** | Detecta automáticamente el idioma de macOS e incluye selector instantáneo **English / Español** en la barra superior sin reiniciar la app. |
 
 ---
 

@@ -3,7 +3,12 @@
 <plist version="1.0">
 <dict>
     <key>CFBundleDevelopmentRegion</key>
-    <string>es</string>
+    <string>en</string>
+    <key>CFBundleLocalizations</key>
+    <array>
+        <string>en</string>
+        <string>es</string>
+    </array>
     <key>CFBundleExecutable</key>
     <string>TouchBarStudio</string>
     <key>CFBundleIconFile</key>
@@ -19,15 +24,15 @@
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>
-    <string>1.0.0</string>
+    <string>1.1.0</string>
     <key>CFBundleVersion</key>
-    <string>100</string>
+    <string>110</string>
     <key>LSMinimumSystemVersion</key>
     <string>14.0</string>
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSAppleEventsUsageDescription</key>
-    <string>TouchBar Studio usa eventos del sistema para ejecutar acciones rápidas configuradas por el usuario.</string>
+    <string>TouchBar Studio uses macOS system events to run quick actions, media controls, and shortcuts configured by you.</string>
     <key>NSPrincipalClass</key>
     <string>NSApplication</string>
 </dict>
