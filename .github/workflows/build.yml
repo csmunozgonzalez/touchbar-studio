@@ -19,14 +19,15 @@ jobs:
       - name: Show Swift version
         run: swiftc --version
 
-      - name: Build and package TouchBar Studio
+      - name: Build and package TouchBar Studio (Universal)
         run: |
           chmod +x scripts/build.sh
-          ./scripts/build.sh --adhoc --zip
+          ./scripts/build.sh --universal --adhoc --zip
 
       - name: Verify app bundle
         run: |
           test -x "dist/TouchBar Studio.app/Contents/MacOS/TouchBarStudio"
+          lipo -info "dist/TouchBar Studio.app/Contents/MacOS/TouchBarStudio"
           codesign --verify --deep --strict "dist/TouchBar Studio.app"
           ls -lh dist/
 
