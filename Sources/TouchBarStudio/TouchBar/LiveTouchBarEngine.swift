@@ -38,7 +38,7 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
 
     private var touchBar: NSTouchBar?
     private var currentPlacement: Int64?
-    private var trayItemAdded = false
+    private var trayItem: NSCustomTouchBarItem?
     private var liveButtons: [UUID: ActionTouchButton] = [:]
     private var rightButtons: [UUID: RightActionButton] = [:]
     private var mediaMarqueeViews: [UUID: MarqueeMediaTouchView] = [:]
@@ -89,14 +89,21 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
         }
     }
 
-    func setupTrayToggle() {
-        guard !trayItemAdded else { return }
-        trayItemAdded = true
+    func setupTrayToggle(force: Bool = false) {
+        if !force, trayItem != nil {
+            SystemTouchBarBridge.setControlStripPresence(identifier: trayIdentifier.rawValue, present: true)
+            return
+        }
+        if let old = trayItem {
+            SystemTouchBarBridge.removeSystemTrayItem(old)
+            trayItem = nil
+        }
 
         let tray = NSCustomTouchBarItem(identifier: trayIdentifier)
         let btn = NSButton(image: NSImage(systemSymbolName: "slider.horizontal.below.rectangle", accessibilityDescription: "TouchBar Studio") ?? NSImage(), target: self, action: #selector(toggleFromTray))
         btn.bezelColor = NSColor(srgbRed: 0.39, green: 0.76, blue: 1.0, alpha: 1.0)
         tray.view = btn
+        trayItem = tray
         SystemTouchBarBridge.addSystemTrayItem(tray)
         SystemTouchBarBridge.setControlStripPresence(identifier: trayIdentifier.rawValue, present: true)
     }
@@ -200,10 +207,11 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
         if !lastMediaInfo.playing {
             lastMediaInfo = (false, L10n.t("Music", "Música"))
         }
-        setupTrayToggle()
+        setupTrayToggle(force: forceRePresent)
 
         if !store.liveBarEnabled {
             dismiss()
+            SystemTouchBarBridge.setControlStripPresence(identifier: trayIdentifier.rawValue, present: true)
             return
         }
 
@@ -280,6 +288,7 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
         fastTimer?.invalidate(); fastTimer = nil
         slowTimer?.invalidate(); slowTimer = nil
         idleTimer?.invalidate(); idleTimer = nil
+        inlineOverlay = .none
         idleCanvasView?.stopAnimating()
         idleCanvasView = nil
         if let existing = touchBar {

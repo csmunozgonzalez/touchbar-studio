@@ -67,6 +67,7 @@ final class IdleAnimationTouchBarView: NSView {
         lastTick = CACurrentMediaTime()
         let t = Timer(timeInterval: 1.0 / 28.0, repeats: true) { [weak self] _ in
             guard let self else { return }
+            if self.onWake == nil, let win = self.window, (!win.isVisible || win.isMiniaturized) { return }
             let now = CACurrentMediaTime()
             let dt = min(0.1, max(0.005, now - self.lastTick))
             self.lastTick = now

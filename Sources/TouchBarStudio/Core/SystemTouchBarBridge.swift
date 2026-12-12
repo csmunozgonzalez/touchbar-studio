@@ -126,6 +126,13 @@ enum SystemTouchBarBridge {
         unsafeBitCast(imp, to: AddTrayMsgSend.self)(NSTouchBarItem.self, sel, item)
     }
 
+    static func removeSystemTrayItem(_ item: NSTouchBarItem) {
+        let sel = Selector(("removeSystemTrayItem:"))
+        guard class_getClassMethod(NSTouchBarItem.self, sel) != nil,
+              let imp = class_getMethodImplementation(object_getClass(NSTouchBarItem.self), sel) else { return }
+        unsafeBitCast(imp, to: AddTrayMsgSend.self)(NSTouchBarItem.self, sel, item)
+    }
+
     static func present(_ touchBar: NSTouchBar, placement: Int64, identifier: String) {
         let sel = Selector(("presentSystemModalTouchBar:placement:systemTrayItemIdentifier:"))
         guard class_getClassMethod(NSTouchBar.self, sel) != nil,
@@ -134,6 +141,11 @@ enum SystemTouchBarBridge {
     }
 
     static func dismiss(_ touchBar: NSTouchBar) {
+        let minSel = Selector(("minimizeSystemModalTouchBar:"))
+        if class_getClassMethod(NSTouchBar.self, minSel) != nil,
+           let minImp = class_getMethodImplementation(object_getClass(NSTouchBar.self), minSel) {
+            unsafeBitCast(minImp, to: DismissMsgSend.self)(NSTouchBar.self, minSel, touchBar)
+        }
         let sel = Selector(("dismissSystemModalTouchBar:"))
         guard class_getClassMethod(NSTouchBar.self, sel) != nil,
               let imp = class_getMethodImplementation(object_getClass(NSTouchBar.self), sel) else { return }

@@ -2,6 +2,13 @@
 
 All notable changes to **TouchBar Studio** are documented in this file following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2026-12-12
+
+### Fixed
+- **ControlStrip Boot Race & Tray Re-registration:** Fixed an issue where launching TouchBar Studio before macOS `ControlStrip` finished starting prevented the Control Strip tray icon from registering and stopped the bar from re-activating after tapping `✕`. TouchBar Studio now automatically observes `ControlStrip` launches and cleanly re-registers its tray item on Refresh, wake, unlock, and toggle.
+- **Clean Modal Dismiss (`✕`):** Calls both `minimizeSystemModalTouchBar:` and `dismissSystemModalTouchBar:` while keeping the Control Strip return icon visible.
+- **Zero Idle CPU When Hidden:** Pauses the desktop preview canvas animation when the editor window is closed or minimized.
+
 ## [1.1.1] - 2026-12-11
 
 ### Improved

@@ -30,10 +30,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if !startHidden { openEditorWindow() }
         store.syncLiveBar(forceRePresent: true)
+        // Re-sync cleanly once ControlStrip finishes booting after login
+        if NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.controlstrip").isEmpty {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 3.0) { [weak self] in
+                Task { @MainActor in self?.store.syncLiveBar(forceRePresent: true) }
+            }
+        }
     }
 
     private func setupWakeAndUnlockObservers() {
         let wsCenter = NSWorkspace.shared.notificationCenter
+        wsCenter.addObserver(forName: NSWorkspace.didLaunchApplicationNotification, object: nil, queue: .main) { [weak self] notif in
+            guard let app = notif.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+                  app.bundleIdentifier == "com.apple.controlstrip" || app.localizedName == "ControlStrip" else { return }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                Task { @MainActor in
+                    self?.store.syncLiveBar(forceRePresent: true)
+                }
+            }
+        }
         wsCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { _ in
             Task { @MainActor in LiveTouchBarEngine.shared.setDisplayAsleep(true) }
         }
