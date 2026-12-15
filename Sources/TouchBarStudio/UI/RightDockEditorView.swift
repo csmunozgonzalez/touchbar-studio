@@ -214,6 +214,10 @@ struct RightDockEditorView: View {
                             .padding(9).background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
                         }
 
+                        if store.requiresReview(ReviewableAction(binding.wrappedValue)) {
+                            Button(L10n.t("Blocked · Review actions", "Bloqueada · Revisar acciones")) { store.reviewActions() }
+                                .controlSize(.small)
+                        }
                         if binding.wrappedValue.kind == .pinnedScript {
                             VStack(alignment: .leading, spacing: 6) {
                                 Text("Script (zsh)").font(.caption.weight(.semibold))

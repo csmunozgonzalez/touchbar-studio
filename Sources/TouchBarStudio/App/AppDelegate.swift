@@ -122,12 +122,23 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func quitApp() {
-        store.stopCaffeine()
-        LiveTouchBarEngine.shared.dismiss()
         NSApp.terminate(nil)
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard !store.flushPendingChanges() else { return .terminateNow }
+        let alert = NSAlert()
+        alert.messageText = L10n.t("Changes could not be saved", "No se pudieron guardar los cambios")
+        alert.informativeText = store.persistenceError ?? ""
+        alert.addButton(withTitle: L10n.t("Return to editor", "Volver al editor"))
+        alert.addButton(withTitle: L10n.t("Quit without saving", "Salir sin guardar"))
+        if alert.runModal() == .alertSecondButtonReturn { return .terminateNow }
+        openEditorWindow()
+        return .terminateCancel
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        LiveTouchBarEngine.shared.dismiss()
         store.stopCaffeine()
     }
 }

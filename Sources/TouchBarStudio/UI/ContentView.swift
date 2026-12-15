@@ -69,7 +69,7 @@ struct ContentView: View {
                                 Text("TouchBar Studio")
                                     .font(.system(size: 14, weight: .bold))
                                     .tracking(-0.3)
-                                Text("v1.1")
+                                Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.2"))
                                     .font(.system(size: 9, weight: .bold, design: .monospaced))
                                     .padding(.horizontal, 5).padding(.vertical, 1.5)
                                     .background(Color.accentColor.opacity(0.14), in: Capsule())
@@ -193,6 +193,20 @@ struct ContentView: View {
 
                 LiveTouchBarPreviewBar(store: store)
 
+                if store.needsRecovery {
+                    HStack {
+                        Text(L10n.t("Saving paused to protect your file.", "Guardado en pausa para proteger tu archivo."))
+                        Button(L10n.t("Recovery options", "Opciones de recuperación")) { store.selectedTab = 3 }
+                    }.font(.caption)
+                } else if store.showClipboardChoice {
+                    HStack {
+                        Text(L10n.t("History is off. Store new copies in memory? These may include secrets.",
+                                    "Historial desactivado. ¿Guardar nuevas copias en memoria? Pueden incluir datos sensibles."))
+                        Button(L10n.t("Keep off", "Dejar desactivado")) { store.setClipboardConsent(false) }
+                        Button(L10n.t("Enable", "Activar")) { store.setClipboardConsent(true) }
+                    }.font(.caption)
+                }
+
                 // Active Studio Workspace
                 Group {
                     switch store.selectedTab {
@@ -207,10 +221,10 @@ struct ContentView: View {
 
                 // Minimalist Glass Status Footer
                 HStack(spacing: 8) {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
+                    Image(systemName: store.persistenceError == nil ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .foregroundStyle(store.persistenceError == nil ? Color.green : Color.orange)
                         .font(.system(size: 11))
-                    Text(store.statusMessage)
+                    Text(store.persistenceError ?? store.statusMessage)
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(.secondary)
                         .lineLimit(1)

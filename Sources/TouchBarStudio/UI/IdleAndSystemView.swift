@@ -188,6 +188,18 @@ struct IdleAndSystemView: View {
                                 Button { store.exportConfigJSON() } label: { Label(L10n.t("Export JSON", "Exportar JSON"), systemImage: "square.and.arrow.up") }.buttonStyle(.bordered).controlSize(.small)
                                 Button { store.importConfigJSON() } label: { Label(L10n.t("Import JSON", "Importar JSON"), systemImage: "square.and.arrow.down") }.buttonStyle(.bordered).controlSize(.small)
                             }
+                            HStack {
+                                Button(L10n.t("Review actions", "Revisar acciones")) { store.reviewActions() }
+                                Button(L10n.t("Restore backup", "Restaurar respaldo")) { store.restoreBackup() }
+                                if store.needsRecovery {
+                                    Button(L10n.t("Reset", "Restablecer")) { store.resetConfiguration() }
+                                } else if store.persistenceError != nil {
+                                    Button(L10n.t("Retry", "Reintentar")) { store.saveConfigImmediate() }
+                                }
+                            }.controlSize(.small)
+                            if let error = store.persistenceError {
+                                Text(error).font(.caption).foregroundStyle(.orange)
+                            }
                             if store.accessibilityGranted {
                                 HStack(spacing: 6) {
                                     Image(systemName: "checkmark.shield.fill").foregroundStyle(.green)

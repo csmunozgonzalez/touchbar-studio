@@ -8,6 +8,11 @@
 Sources/TouchBarStudio/
 ├── Core/
 │   ├── SystemTouchBarBridge.swift   # Puentes C/ObjC hacia DFRFoundation, DisplayServices, CoreAudio, CoreBrightness y login.framework
+│   ├── ConfigurationStore.swift     # Validación, migración, respaldo y escritura atómica
+│   ├── ActionExecutor.swift         # Permisos locales y ejecución de scripts y atajos
+│   ├── ImportReview.swift           # Revisión y selección de acciones
+│   ├── ClipboardHistory.swift       # Historial en memoria y exclusiones
+│   ├── MicrophoneController.swift   # Lectura y confirmación de la entrada con CoreAudio
 │   ├── Models.swift                 # Modelos Codable (perfiles, botones, widgets derechos, reposo, mini-apps, formatos de hora)
 │   ├── IconHelper.swift             # Extracción de íconos de apps macOS y renderizado con atenuación OLED
 │   ├── AutocorrectHelper.swift      # Corrector ortográfico universal (NSSpellChecker ES/EN + CGEvent)
@@ -36,4 +41,4 @@ Sources/TouchBarStudio/
 2. **Overlays inline en lugar de `NSPopoverTouchBarItem`:** macOS no permite abrir popovers anidados sobre una barra modal del sistema; por eso Volumen, Brillo triple, Portapapeles, Mini Tareas y Reposo reemplazan temporalmente `defaultItemIdentifiers` con un botón `‹ Volver`.
 3. **Brillo OLED real por software:** al ser una pantalla OLED, escalar la luminancia RGB de cada tecla, ícono y animación (`15%–100%`) reduce físicamente la luz emitida por los píxeles sin depender de controles bloqueados del sensor ambiental.
 4. **Cero dependencias y compilación dual:** el código compila tanto con `scripts/build.sh` (`swiftc -O -parse-as-library`) como con Swift Package Manager (`Package.swift`) y Xcode.
-5. **Persistencia local:** toda la configuración vive en `~/Library/Application Support/TouchBarStudio/config.json` con migración automática sin pérdida entre versiones.
+5. **Persistencia local:** los perfiles viven en `~/Library/Application Support/TouchBarStudio/config.json`. El consentimiento para conservar copias y los permisos de ejecución se guardan en preferencias locales. Si falla la lectura, el guardado queda en pausa hasta recuperar la configuración.

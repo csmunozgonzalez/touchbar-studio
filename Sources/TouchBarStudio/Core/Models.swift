@@ -600,7 +600,7 @@ struct MiniAppsConfig: Codable, Equatable {
     var pomoCompletedToday: Int = 0
     var pomoLastDate: String = ""
     var caffeineDurationMinutes: Int = 0
-    var clipboardHistoryEnabled: Bool = true
+    var clipboardHistoryEnabled: Bool = false // Compatibility only. Consent is local.
     var weatherCity: String = ""
     var weatherUseFahrenheit: Bool = false
     var todos: [TodoItem] = []
@@ -678,6 +678,8 @@ enum ClockFormatOption: String, Codable, CaseIterable, Identifiable {
 }
 
 struct StudioConfigV3: Codable {
+    var schemaVersion: Int? = 3
+    var authorizationScope: UUID? = nil
     var profiles: [TouchBarProfile]
     var activeProfileIndex: Int = 0
     var barTheme: TouchBarSurfaceTheme = .light

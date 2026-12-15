@@ -210,8 +210,8 @@ struct MiniAppsView: View {
                     VStack(alignment: .leading, spacing: 7) {
                         HStack {
                             Toggle(L10n.t("Save history", "Guardar copias"), isOn: Binding(
-                                get: { store.miniApps.clipboardHistoryEnabled },
-                                set: { store.miniApps.clipboardHistoryEnabled = $0; store.scheduleSave() }
+                                get: { store.clipboard.enabled },
+                                set: { store.setClipboardConsent($0) }
                             )).toggleStyle(.switch).controlSize(.small).font(.caption2)
                             Spacer()
                             Button(L10n.t("Clear", "Limpiar")) { store.clearClipboardHistory() }
@@ -219,7 +219,11 @@ struct MiniAppsView: View {
                                 .disabled(store.clipboardHistory.isEmpty)
                         }
 
-                        if store.clipboardHistory.isEmpty {
+                        Text(L10n.t("New copies stay in memory. Unmarked secrets may be included.", "Las nuevas copias quedan en memoria. Pueden incluir datos sensibles sin marcar."))
+                            .font(.caption2).foregroundStyle(.secondary)
+                        if !store.clipboard.enabled {
+                            Text(L10n.t("History off", "Historial desactivado")).font(.caption2)
+                        } else if store.clipboardHistory.isEmpty {
                             Text(L10n.t("Copy any text and it appears here. Tap 📋 on the Touch Bar to pick and paste your last 4 clips.", "Copia cualquier texto y aparecerá aquí. Al tocar 📋 en la Touch Bar eliges y pegas tus últimas 4 copias al instante."))
                                 .font(.caption2).foregroundStyle(.secondary)
                         } else {
@@ -229,7 +233,7 @@ struct MiniAppsView: View {
                                         HStack(spacing: 6) {
                                             Text(entry.text.replacingOccurrences(of: "\n", with: " "))
                                                 .font(.caption2).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
-                                            Button(L10n.t("Copy", "Copiar")) { store.copyClipboardEntry(entry.text, andPaste: false) }
+                                            Button(L10n.t("Copy", "Copiar")) { store.copyClipboardEntry(entry.id, andPaste: false) }
                                                 .buttonStyle(.bordered).controlSize(.mini)
                                         }
                                     }

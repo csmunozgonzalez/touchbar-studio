@@ -28,7 +28,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Download v1.1.1</strong></a>
+    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Download latest release</strong></a>
     ·
     <a href="#demo">Demo</a>
     ·
@@ -67,6 +67,15 @@ Most MacBook Pro Touch Bars sit dimmed or stuck showing default function keys. T
 | **Bilingual (EN / ES)** | Auto-detects your macOS language with an instant live **English / Español** switcher right in the studio titlebar — no restart required. |
 
 ---
+
+## Upgrading to 1.1.2
+
+- Use **System → Review actions** to approve scripts and macOS shortcuts, including existing ones. Edits, duplication and imports require a fresh review. Approving an action does not run it. Tap it again to execute it.
+- **Mini-Apps → Clipboard → Save history** is opt-in. Only new plain-text copies enter the in-memory history. Clearing it leaves the system clipboard alone. Some apps do not mark sensitive content.
+- **System → Restore backup** lets you review a previous configuration. If loading fails, saving is paused to preserve the original. Check exported JSON for private paths, scripts and tasks before sharing.
+- The mic button checks the default input after each change. A red zero indicates zero input gain. A slashed mic indicates device mute. A question mark means the state is unknown. Apps can use a different device.
+
+Run `swift test` before packaging. The tests use temporary profiles, simulated inputs and synthetic clipboard data.
 
 ## Requirements
 

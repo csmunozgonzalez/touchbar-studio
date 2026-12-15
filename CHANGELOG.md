@@ -2,6 +2,18 @@
 
 All notable changes to **TouchBar Studio** are documented in this file following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.1.2] - 2026-12-15
+
+- Preserve the previous configuration during migration, invalid reads and recovery. Save atomically and flush pending edits on exit.
+- Review profile scripts, pinned scripts and macOS shortcuts before execution. Keep authorizations local and invalidate them on import or content changes.
+- Verify the default input with CoreAudio before confirming mute or gain changes. Restore previous gain per device during the session.
+- Require local opt-in for clipboard history and keep cleared entries out until a new copy.
+- Run regression tests in the macOS build workflow.
+
+### Upgrade notes
+- Open **System → Review actions** to review existing scripts and shortcuts. Clipboard history stays off until you enable it locally.
+- The universal ZIP targets Intel and Apple Silicon on macOS 14 or later. This build is ad hoc signed and has not been notarized. macOS may ask you to grant Accessibility again.
+
 ## [1.1.1] - 2026-12-11
 
 ### Improved
