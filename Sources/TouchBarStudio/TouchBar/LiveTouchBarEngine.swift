@@ -54,7 +54,7 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
     private var idleCanvasView: IdleAnimationTouchBarView?
 
     // Live telemetry cache
-    private var micIsMuted: Bool = false
+    private let microphone = MicrophoneController()
     private var pomoRunning: Bool = false
     private var pomoSecondsLeft: Int = 25 * 60
     private var lastCPUString: String = "--%"
@@ -135,10 +135,10 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
         }
         if inlineOverlay == .clipboard {
             var ids = [sliderBackID]
-            let count = min(4, max(1, store.clipboardHistory.count))
-            for i in 0..<count {
-                ids.append(NSTouchBarItem.Identifier("com.cristian.tb.clip.\(i)"))
+            for entry in store.clipboardHistory.prefix(4) {
+                ids.append(NSTouchBarItem.Identifier("com.cristian.tb.clip." + entry.id.uuidString))
             }
+            if ids.count == 1 { ids.append(NSTouchBarItem.Identifier("com.cristian.tb.clip.empty")) }
             return ids
         }
         if inlineOverlay == .todo {
@@ -242,7 +242,7 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
             for item in store.currentButtons where item.enabled {
                 if let btn = liveButtons[item.id] {
                     btn.apply(item: item, brightness: store.touchBarBrightness)
-                    let captured = item
+                    let captured = item.id
                     btn.onTap = { [weak self, weak store] in
                         self?.markUserInteraction()
                         store?.executeButton(captured)
@@ -434,22 +434,16 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
 
         // 2b. Inline Clipboard History Picker slots
         let clipPrefix = "com.cristian.tb.clip."
-        if identifier.rawValue.hasPrefix(clipPrefix), let idx = Int(identifier.rawValue.dropFirst(clipPrefix.count)) {
+        if identifier.rawValue.hasPrefix(clipPrefix) {
+            let id = UUID(uuidString: String(identifier.rawValue.dropFirst(clipPrefix.count)))
             let item = NSCustomTouchBarItem(identifier: identifier)
             let slotW: CGFloat = store.keepControlStripOnRight ? 146 : 220
             let btn = RightActionButton(width: slotW) { [weak self, weak store] in
-                guard let self, let store else { return }
-                self.markUserInteraction()
-                if store.clipboardHistory.indices.contains(idx) {
-                    let txt = store.clipboardHistory[idx].text
-                    self.closeInlineSlider()
-                    store.copyClipboardEntry(txt, andPaste: true)
-                } else {
-                    self.closeInlineSlider()
-                }
+                self?.closeClipboard()
+                if let id { store?.copyClipboardEntry(id, andPaste: true) }
             }
-            if store.clipboardHistory.indices.contains(idx) {
-                let raw = store.clipboardHistory[idx].text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+            if let entry = store.clipboardHistory.first(where: { $0.id == id }) {
+                let raw = entry.text.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespacesAndNewlines)
                 let preview = raw.count > 24 ? String(raw.prefix(23)) + "…" : raw
                 styleSymbolButton(btn, symbol: "doc.on.clipboard", text: preview, bg: pillBg, fg: pillFg, symSize: 11.5)
             } else {
@@ -526,8 +520,8 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
               let model = store.currentButtons.first(where: { $0.id == uuid }) else { return nil }
 
         let customItem = NSCustomTouchBarItem(identifier: identifier)
-        let captured = model
-        let btn = ActionTouchButton(item: captured, brightness: dim) { [weak self, weak store] in
+        let captured = model.id
+        let btn = ActionTouchButton(item: model, brightness: dim) { [weak self, weak store] in
             self?.markUserInteraction()
             store?.executeButton(captured)
         }
@@ -566,20 +560,31 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
         switch widget.kind {
         case .mic:
             let dim = store.touchBarBrightness
-            let bg: NSColor
-            let fg: NSColor
-            if micIsMuted {
-                bg = NSColor(srgbRed: 1.0, green: 0.36, blue: 0.34, alpha: 1.0).oledDimmed(by: dim)
-                fg = NSColor.white.oledDimmed(by: max(0.28, dim))
-            } else if widget.useCustomColor {
-                bg = widget.customColor.nsColor.oledDimmed(by: dim)
-                fg = widget.customColor.prefersDarkText ? NSColor(white: 0.08, alpha: 0.96) : NSColor.white.oledDimmed(by: max(0.28, dim))
-            } else {
-                bg = NSColor(srgbRed: 0.24, green: 0.78, blue: 0.44, alpha: 1.0).oledDimmed(by: dim)
-                fg = NSColor.white.oledDimmed(by: max(0.28, dim))
+            let symbol: String
+            let background: NSColor
+            switch microphone.state {
+            case .unknown:
+                symbol = "questionmark.circle"
+                background = .systemGray
+            case .pending:
+                symbol = "hourglass"
+                background = .systemOrange
+            case .verified(let reading):
+                switch reading.control {
+                case .mute(true):
+                    symbol = "mic.slash.fill"
+                    background = .systemRed
+                case .gain(0):
+                    symbol = "0.circle.fill"
+                    background = .systemRed
+                default:
+                    symbol = widget.customSFSymbol.isEmpty ? "mic.fill" : widget.customSFSymbol
+                    background = widget.useCustomColor ? widget.customColor.nsColor : .systemGreen
+                }
             }
-            let sym = micIsMuted ? "mic.slash.fill" : (widget.customSFSymbol.isEmpty ? "mic.fill" : widget.customSFSymbol)
-            styleSymbolButton(btn, symbol: sym, text: nil, bg: bg, fg: fg, symSize: 13.5)
+            let bg = background.usingColorSpace(.sRGB) ?? .gray
+            styleSymbolButton(btn, symbol: symbol, text: nil, bg: bg.oledDimmed(by: dim),
+                              fg: NSColor.white.oledDimmed(by: max(0.28, dim)), symSize: 13.5)
 
         case .volume:
             let (bg, fg) = resolveRightColors(for: widget, store: store)
@@ -784,37 +789,38 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
                 }
             }
         case .pinnedScript:
-            let s = widget.script
-            if !s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                DispatchQueue.global(qos: .userInitiated).async {
-                    let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/zsh"); p.arguments = ["-c", s]; try? p.run()
-                }
+            if let current = store.rightWidgets.first(where: { $0.id == widget.id }),
+               let action = ReviewableAction(current) {
+                store.runReviewedAction(action)
             }
         }
     }
 
     private func toggleMicLive() {
-        micIsMuted.toggle()
-        if let store {
-            refreshWidgetsUI(store: store)
-            store.statusMessage = micIsMuted
-                ? L10n.t("Microphone muted (0%)", "Micrófono silenciado (0%)")
-                : L10n.t("Microphone active (85%)", "Micrófono activo (85%)")
-        }
-        let targetVol = micIsMuted ? 0 : 85
-        let msg = micIsMuted
-            ? L10n.t("Microphone muted (0%)", "Micrófono silenciado (0%)")
-            : L10n.t("Microphone active (85%)", "Micrófono activo (85%)")
-        NotificationHelper.shared.post(
-            title: "TouchBar Studio",
-            body: msg,
-            identifier: "com.cristian.touchbar-studio.mic"
-        )
-        DispatchQueue.global(qos: .userInitiated).async {
-            let p = Process()
-            p.executableURL = URL(fileURLWithPath: "/usr/bin/osascript")
-            p.arguments = ["-e", "set volume input volume \(targetVol)"]
-            try? p.run()
+        guard let store else { return }
+        Task { @MainActor in
+            await self.microphone.toggle(chooseGain: { name in
+                let prompt = NSAlert()
+                prompt.messageText = L10n.t("Choose input gain", "Elige la ganancia de entrada")
+                prompt.informativeText = name
+                let slider = NSSlider(value: 50, minValue: 1, maxValue: 100, target: nil, action: nil)
+                slider.frame.size = NSSize(width: 240, height: 24)
+                prompt.accessoryView = slider
+                prompt.addButton(withTitle: L10n.t("Apply", "Aplicar"))
+                prompt.addButton(withTitle: L10n.t("Cancel", "Cancelar"))
+                NSApp.activate(ignoringOtherApps: true)
+                return prompt.runModal() == .alertFirstButtonReturn ? slider.floatValue / 100 : nil
+            }, pending: {
+                store.statusMessage = L10n.t("Checking input…", "Verificando entrada…")
+                self.refreshWidgetsUI(store: store)
+            }, confirm: { reading in
+                store.statusMessage = reading.status
+                NotificationHelper.shared.post(title: "TouchBar Studio", body: reading.status,
+                                               identifier: "com.cristian.touchbar-studio.mic")
+            }, failure: {
+                store.statusMessage = L10n.t("Input change not confirmed", "Cambio de entrada sin confirmar")
+            })
+            self.refreshWidgetsUI(store: store)
         }
     }
 
@@ -838,8 +844,16 @@ final class LiveTouchBarEngine: NSObject, NSTouchBarDelegate {
         configureBrightnessSliderForCurrentTarget(store: store)
     }
 
+    func closeClipboard() {
+        if inlineOverlay == .clipboard { closeInlineSlider() }
+    }
+
     func openClipboardOverlay() {
         guard let store else { return }
+        guard store.clipboard.enabled else {
+            store.statusMessage = L10n.t("Enable history in Mini-Apps", "Activa el historial en Mini-Apps")
+            return
+        }
         markUserInteraction()
         store.pollClipboardIfNeeded()
         inlineOverlay = .clipboard
@@ -1132,13 +1146,12 @@ end if
         let activeKinds = Set(activeRightWidgets(for: store).map { $0.kind })
         let wantCPU = activeKinds.contains(.cpu)
         let wantMedia = activeKinds.contains(.media)
-        let wantMic = activeKinds.contains(.mic)
+        if activeKinds.contains(.mic) { microphone.refresh() }
         let wantBatt = activeKinds.contains(.battery) || store.idleConfig.enabled
 
         DispatchQueue.global(qos: .utility).async { [weak self] in
             let cpuStr = wantCPU ? Self.readCPUUsage() : nil
             let mediaInfo = wantMedia ? Self.readNowPlaying() : nil
-            let micMuted = wantMic ? (Self.readInputVolume() == 0) : nil
             let battInfo = wantBatt ? Self.currentBatteryInfo() : nil
             let clkStr = Self.currentClockText()
 
@@ -1146,7 +1159,6 @@ end if
                 guard let self, let store = self.store else { return }
                 if let c = cpuStr { self.lastCPUString = c }
                 if let med = mediaInfo { self.lastMediaInfo = med }
-                if let m = micMuted { self.micIsMuted = m }
                 if let b = battInfo {
                     self.lastBatteryInfo = b
                     self.idleCanvasView?.batteryText = b.text
@@ -1176,10 +1188,6 @@ end if
 
     nonisolated static func readOutputVolume() -> Int {
         Int(runOutput("/usr/bin/osascript", ["-e", "output volume of (get volume settings)"]).trimmingCharacters(in: .whitespacesAndNewlines)) ?? 50
-    }
-
-    nonisolated static func readInputVolume() -> Int {
-        Int(runOutput("/usr/bin/osascript", ["-e", "input volume of (get volume settings)"]).trimmingCharacters(in: .whitespacesAndNewlines)) ?? 85
     }
 
     nonisolated static func readCPUUsage() -> String {

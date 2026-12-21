@@ -10,18 +10,18 @@ import ApplicationServices
 
 @MainActor
 final class TouchBarStore: ObservableObject {
-    @Published var profiles: [TouchBarProfile] = []
-    @Published var activeProfileIndex: Int = 0
+    @Published var profiles: [TouchBarProfile] = [] { didSet { actionsChanged() } }
+    @Published var activeProfileIndex: Int = 0 { didSet { scheduleSave() } }
     @Published var selectedID: UUID?
     @Published var isEditingProfile: Bool = false
 
-    @Published var rightWidgets: [RightWidgetItem] = []
+    @Published var rightWidgets: [RightWidgetItem] = [] { didSet { actionsChanged() } }
     @Published var selectedRightID: UUID?
-    @Published var idleConfig: IdleAnimationConfig = IdleAnimationConfig()
+    @Published var idleConfig: IdleAnimationConfig = IdleAnimationConfig() { didSet { scheduleSave() } }
     @Published var isPreviewingIdle: Bool = false
-    @Published var touchBarBrightness: Double = 1.0
-    @Published var clockFormat: ClockFormatOption = .h24
-    @Published var miniApps: MiniAppsConfig = MiniAppsConfig()
+    @Published var touchBarBrightness: Double = 1.0 { didSet { scheduleSave() } }
+    @Published var clockFormat: ClockFormatOption = .h24 { didSet { scheduleSave() } }
+    @Published var miniApps: MiniAppsConfig = MiniAppsConfig() { didSet { scheduleSave() } }
 
     // Live Mini-Apps Runtime State (synced between Touch Bar & Desktop UI)
     @Published var pomoRunning: Bool = false
@@ -38,8 +38,10 @@ final class TouchBarStore: ObservableObject {
     @Published var stopwatchSeconds: Int = 0
     @Published var stopwatchLaps: [String] = []
 
-    @Published var clipboardHistory: [ClipboardEntry] = []
-    private var lastObservedPasteboardCount: Int = NSPasteboard.general.changeCount
+    @Published private(set) var clipboard = ClipboardHistory()
+    var clipboardHistory: [ClipboardEntry] { clipboard.entries }
+    @Published private(set) var showClipboardChoice = false
+    private var pendingPaste: Task<Void, Never>?
 
     @Published var newTodoText: String = ""
 
@@ -49,9 +51,9 @@ final class TouchBarStore: ObservableObject {
     @Published var weatherSymbol: String = "cloud.sun.fill"
     private var weatherTickCounter: Int = 0
 
-    @Published var barTheme: TouchBarSurfaceTheme = .light
-    @Published var keepControlStripOnRight: Bool = false
-    @Published var showProfileSwitcher: Bool = true
+    @Published var barTheme: TouchBarSurfaceTheme = .light { didSet { scheduleSave() } }
+    @Published var keepControlStripOnRight: Bool = false { didSet { scheduleSave() } }
+    @Published var showProfileSwitcher: Bool = true { didSet { scheduleSave() } }
     @Published var showLiveMic: Bool = true
     @Published var showLivePomodoro: Bool = false
     @Published var showLiveCPU: Bool = false
@@ -59,12 +61,12 @@ final class TouchBarStore: ObservableObject {
     @Published var showSliders: Bool = true
     @Published var showLiveBattery: Bool = true
     @Published var showLiveClock: Bool = true
-    @Published var liveBarEnabled: Bool = true
+    @Published var liveBarEnabled: Bool = true { didSet { scheduleSave() } }
     @Published var launchAtLogin: Bool = false
     @Published var accessibilityGranted: Bool = AXIsProcessTrusted()
 
-    @Published var appAppearance: AppAppearanceMode = .light
-    @Published var appLanguage: AppLanguage = .system
+    @Published var appAppearance: AppAppearanceMode = .light { didSet { scheduleSave() } }
+    @Published var appLanguage: AppLanguage = .system { didSet { scheduleSave() } }
     @Published var selectedTab: Int = 0
     @Published var statusMessage: String = L10n.t("TouchBar Studio ready", "TouchBar Studio listo")
 
@@ -90,22 +92,33 @@ final class TouchBarStore: ObservableObject {
     }
 
     private var saveWorkItem: DispatchWorkItem?
-    private let configURL: URL = {
-        let dir = FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support/TouchBarStudio")
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir.appendingPathComponent("config.json")
-    }()
+    private let files: ConfigurationStore
+    private var applying = true
+    private var dirty = false
+    @Published private(set) var persistenceError: String?
+    @Published private(set) var needsRecovery = false
+    private let preferences: UserDefaults
+    private let actions: ActionExecutor
+    private var scope = UUID()
     private let launchAgentURL: URL = {
         FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/LaunchAgents/com.cristian.touchbar-studio.plist")
     }()
 
-    init() {
-        launchAtLogin = FileManager.default.fileExists(atPath: launchAgentURL.path)
-        loadInstalledApps()
-        loadMacShortcuts()
+    init(files: ConfigurationStore = ConfigurationStore(), preferences: UserDefaults = .standard,
+         startServices: Bool = true) {
+        self.files = files
+        self.preferences = preferences
+        actions = ActionExecutor(preferences: preferences)
+        if startServices {
+            launchAtLogin = FileManager.default.fileExists(atPath: launchAgentURL.path)
+            loadInstalledApps()
+            loadMacShortcuts()
+        }
         loadConfig()
-        pollClipboardIfNeeded()
-        refreshWeather()
+        if startServices {
+            configureClipboard()
+            refreshWeather()
+        }
     }
 
     func loadInstalledApps() {
@@ -139,78 +152,85 @@ final class TouchBarStore: ObservableObject {
         }
     }
 
-    func loadConfig() {
-        if let data = try? Data(contentsOf: configURL) {
-            if let v3 = try? JSONDecoder().decode(StudioConfigV3.self, from: data), !v3.profiles.isEmpty {
-                profiles = v3.profiles
-                activeProfileIndex = min(v3.activeProfileIndex, profiles.count - 1)
-                barTheme = v3.barTheme
-                keepControlStripOnRight = v3.keepControlStripOnRight
-                showProfileSwitcher = v3.showProfileSwitcher
-                showLiveMic = v3.showLiveMic
-                showLivePomodoro = v3.showLivePomodoro
-                showLiveCPU = v3.showLiveCPU
-                showLiveMedia = v3.showLiveMedia
-                showSliders = v3.showSliders
-                showLiveBattery = v3.showLiveBattery
-                showLiveClock = v3.showLiveClock
-                liveBarEnabled = v3.liveBarEnabled
-                appAppearance = v3.appAppearance
-                appLanguage = v3.appLanguage ?? .system
-                L10n.mode = appLanguage
-                if let rw = v3.rightWidgets, !rw.isEmpty {
-                    rightWidgets = rw
-                } else {
-                    rightWidgets = makeMigratedRightWidgets(
-                        media: v3.showLiveMedia, cpu: v3.showLiveCPU, pomo: v3.showLivePomodoro,
-                        mic: v3.showLiveMic, sliders: v3.showSliders,
-                        battery: v3.showLiveBattery, clock: v3.showLiveClock
-                    )
+    private func loadConfig() {
+        do {
+            if let config = try files.load() {
+                if files.needsMigration, config.miniApps?.clipboardHistoryEnabled == true,
+                   preferences.object(forKey: ClipboardHistory.consentKey) == nil {
+                    preferences.set(true, forKey: "clipboard.pendingChoice")
                 }
-                idleConfig = v3.idleConfig ?? IdleAnimationConfig()
-                touchBarBrightness = max(0.15, min(1.0, v3.touchBarBrightness ?? 1.0))
-                clockFormat = v3.clockFormat ?? .h24
-                miniApps = v3.miniApps ?? MiniAppsConfig()
-                resetDailyPomoCountIfNeeded()
-                pomoSecondsLeft = max(1, miniApps.pomoWorkMinutes) * 60
-                selectedID = currentButtons.first?.id
-                selectedRightID = rightWidgets.first?.id
-                statusMessage = L10n.t("TouchBar Studio ready", "TouchBar Studio listo")
-                weatherCondition = L10n.t("Updating…", "Actualizando…")
-                return
-            }
-            // Migrate existing v2 buttons cleanly into Profile 1!
-            if let v2 = try? JSONDecoder().decode(LegacyStudioConfigV2.self, from: data), !v2.buttons.isEmpty {
-                let p1 = TouchBarProfile(name: L10n.t("Main", "Principal"), sfSymbol: "sparkles", buttons: v2.buttons)
-                profiles = [p1, makeMeetingsProfile(), makeWindowsDevProfile()]
-                activeProfileIndex = 0
-                barTheme = v2.barTheme ?? .light
-                keepControlStripOnRight = v2.keepControlStripOnRight ?? false
-                showLiveClock = v2.showLiveClock ?? true
-                showLiveBattery = v2.showLiveBattery ?? true
-                liveBarEnabled = true
-                appAppearance = v2.appAppearance ?? .light
-                rightWidgets = makeMigratedRightWidgets(
-                    media: false, cpu: false, pomo: false,
-                    mic: true, sliders: true,
-                    battery: showLiveBattery, clock: showLiveClock
-                )
-                idleConfig = IdleAnimationConfig()
-                selectedID = currentButtons.first?.id
-                selectedRightID = rightWidgets.first?.id
+                showClipboardChoice = preferences.bool(forKey: "clipboard.pendingChoice")
+                apply(config)
+                if files.needsMigration { saveConfigImmediate() }
+            } else {
+                apply(defaultConfiguration())
                 saveConfigImmediate()
-                return
             }
+        } catch {
+            apply(StudioConfigV3(profiles: [TouchBarProfile(name: L10n.t("Recovery", "Recuperación"), buttons: [])],
+                                 liveBarEnabled: false, rightWidgets: []))
+            reportPersistenceError(error)
         }
+    }
 
-        // Fresh default profiles
-        profiles = [makePrimaryProfile(), makeMeetingsProfile(), makeWindowsDevProfile()]
-        activeProfileIndex = 0
-        rightWidgets = makeMigratedRightWidgets(media: false, cpu: false, pomo: false, mic: true, sliders: true, battery: true, clock: true)
-        idleConfig = IdleAnimationConfig()
+    private func defaultConfiguration() -> StudioConfigV3 {
+        StudioConfigV3(profiles: [makePrimaryProfile(), makeMeetingsProfile(), makeWindowsDevProfile()])
+    }
+
+    private func reportPersistenceError(_ error: Error) {
+        needsRecovery = files.blocked
+        persistenceError = L10n.t("Configuration", "Configuración") + " · " + error.localizedDescription
+    }
+
+    private func apply(_ v3: StudioConfigV3) {
+        applying = true
+        defer { applying = false }
+        saveWorkItem?.cancel()
+        saveWorkItem = nil
+        dirty = false
+        needsRecovery = false
+        persistenceError = nil
+        scope = v3.authorizationScope ?? UUID()
+        isEditingProfile = false
+        pomoRunning = false
+        pomoIsBreak = false
+        profiles = v3.profiles
+        activeProfileIndex = min(v3.activeProfileIndex, profiles.count - 1)
+        barTheme = v3.barTheme
+        keepControlStripOnRight = v3.keepControlStripOnRight
+        showProfileSwitcher = v3.showProfileSwitcher
+        showLiveMic = v3.showLiveMic
+        showLivePomodoro = v3.showLivePomodoro
+        showLiveCPU = v3.showLiveCPU
+        showLiveMedia = v3.showLiveMedia
+        showSliders = v3.showSliders
+        showLiveBattery = v3.showLiveBattery
+        showLiveClock = v3.showLiveClock
+        liveBarEnabled = v3.liveBarEnabled
+        appAppearance = v3.appAppearance
+        appLanguage = v3.appLanguage ?? .system
+        L10n.mode = appLanguage
+        if let rw = v3.rightWidgets {
+            rightWidgets = rw
+        } else {
+            rightWidgets = makeMigratedRightWidgets(
+                media: v3.showLiveMedia, cpu: v3.showLiveCPU, pomo: v3.showLivePomodoro,
+                mic: v3.showLiveMic, sliders: v3.showSliders,
+                battery: v3.showLiveBattery, clock: v3.showLiveClock
+            )
+        }
+        idleConfig = v3.idleConfig ?? IdleAnimationConfig()
+        touchBarBrightness = max(0.15, min(1.0, v3.touchBarBrightness ?? 1.0))
+        clockFormat = v3.clockFormat ?? .h24
+        miniApps = v3.miniApps ?? MiniAppsConfig()
+        resetDailyPomoCountIfNeeded()
+        pomoSecondsLeft = max(1, miniApps.pomoWorkMinutes) * 60
         selectedID = currentButtons.first?.id
         selectedRightID = rightWidgets.first?.id
-        saveConfigImmediate()
+        statusMessage = L10n.t("TouchBar Studio ready", "TouchBar Studio listo")
+        weatherCondition = L10n.t("Updating…", "Actualizando…")
+        miniApps.clipboardHistoryEnabled = false
+        onLanguageChanged?()
     }
 
     func makeMigratedRightWidgets(media: Bool, cpu: Bool, pomo: Bool, mic: Bool, sliders: Bool, battery: Bool, clock: Bool) -> [RightWidgetItem] {
@@ -430,35 +450,107 @@ BTN=$(osascript - "CPU: ${CPU}\n\(freeRamLbl): ${MEM}\n\(battLbl): ${BATT}\nIP: 
         }
     }
 
+    func importConfigJSON() {
+        let panel = NSOpenPanel()
+        panel.allowedContentTypes = [.json]
+        panel.allowsMultipleSelection = false
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        reviewReplacement { try ConfigurationStore.decode(Data(contentsOf: url)) }
+    }
+
+    func restoreBackup() {
+        reviewReplacement {
+            let source = FileManager.default.fileExists(atPath: files.backup.path) ? files.backup : files.original
+            return try ConfigurationStore.decode(Data(contentsOf: source))
+        }
+    }
+
+    func resetConfiguration() { reviewReplacement { defaultConfiguration() } }
+
+    private func reviewReplacement(_ read: () throws -> StudioConfigV3) {
+        do {
+            let candidate = try read()
+            let review = ImportReview(items: ReviewableAction.list(candidate))
+            guard let approved = review.present(importing: true) else { return }
+            try install(candidate, approved: approved)
+            LiveTouchBarEngine.shared.closeClipboard()
+            syncLiveBar(forceRePresent: true)
+            statusMessage = L10n.t("Configuration loaded", "Configuración cargada")
+        } catch {
+            let alert = NSAlert(error: error)
+            alert.runModal()
+        }
+    }
+
+    func install(_ candidate: StudioConfigV3, approved: [ReviewableAction]) throws {
+        if !files.blocked && !flushPendingChanges() {
+            throw NSError(domain: "TouchBarStudio", code: 1, userInfo: [NSLocalizedDescriptionKey: persistenceError ?? ""])
+        }
+        var config = candidate
+        config.authorizationScope = UUID()
+        config.schemaVersion = 3
+        config.miniApps?.clipboardHistoryEnabled = false
+        for i in config.profiles.indices {
+            for j in config.profiles[i].buttons.indices where config.profiles[i].buttons[j].kind != .customScript {
+                config.profiles[i].buttons[j].script = ""
+            }
+        }
+        config.rightWidgets = config.rightWidgets?.map { widget in
+            var copy = widget
+            if copy.kind != .pinnedScript { copy.script = "" }
+            return copy
+        }
+        do { try files.save(config, recovering: files.blocked) }
+        catch { reportPersistenceError(error); throw error }
+        apply(config)
+        actions.replaceGrants(approved, scope: scope)
+    }
+
+    func requiresReview(_ action: ReviewableAction?) -> Bool {
+        guard let action else { return false }
+        return !actions.allows(action, scope: scope)
+    }
+
+    private func actionsChanged() {
+        guard !applying else { return }
+        let retained = ReviewableAction.list(snapshot()).filter { actions.allows($0, scope: scope) }
+        actions.replaceGrants(retained, scope: scope)
+        scheduleSave()
+    }
+
+    func reviewActions() {
+        let review = ImportReview(items: ReviewableAction.list(snapshot()))
+        review.selection = Set(review.items.filter { actions.allows($0, scope: scope) }.map(\.id))
+        guard let approved = review.present(importing: false) else { return }
+        actions.replaceGrants(approved, scope: scope)
+        statusMessage = L10n.t("Permissions updated", "Permisos actualizados")
+    }
+
+    func runReviewedAction(_ action: ReviewableAction) {
+        switch actions.run(action, scope: scope) {
+        case .blocked:
+            statusMessage = L10n.t("Blocked. Review actions in System.", "Acción bloqueada. Revisa las acciones en Sistema.")
+            NSApp.activate(ignoringOtherApps: true)
+            reviewActions()
+        case .started: statusMessage = L10n.t("Action started", "Acción iniciada")
+        case .failed: statusMessage = L10n.t("Could not start action", "No se pudo iniciar la acción")
+        }
+    }
+
     func exportConfigJSON() {
         let panel = NSSavePanel()
         panel.nameFieldStringValue = "TouchBarStudio-Backup.json"
         panel.allowedContentTypes = [.json]
-        if panel.runModal() == .OK, let url = panel.url {
-            saveConfigImmediate()
-            if let data = try? Data(contentsOf: configURL) {
-                try? data.write(to: url)
-                statusMessage = L10n.t("Configuration exported to \(url.lastPathComponent)", "Configuración exportada a \(url.lastPathComponent)")
-            }
-        }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        do {
+            try files.export(snapshot(), to: url)
+            statusMessage = L10n.t("Configuration exported", "Configuración exportada")
+        } catch { statusMessage = error.localizedDescription }
     }
 
-    func importConfigJSON() {
-        let panel = NSOpenPanel()
-        panel.allowedContentTypes = [.json]
-        if panel.runModal() == .OK, let url = panel.url,
-           let data = try? Data(contentsOf: url),
-           let decoded = try? JSONDecoder().decode(StudioConfigV3.self, from: data),
-           !decoded.profiles.isEmpty {
-            try? data.write(to: configURL)
-            loadConfig()
-            syncLiveBar(forceRePresent: true)
-            statusMessage = L10n.t("Configuration imported from \(url.lastPathComponent)", "Configuración importada desde \(url.lastPathComponent)")
-        }
-    }
-
-    func saveConfigImmediate() {
-        let cfg = StudioConfigV3(
+    private func snapshot() -> StudioConfigV3 {
+        StudioConfigV3(
+            authorizationScope: scope,
             profiles: profiles,
             activeProfileIndex: activeProfileIndex,
             barTheme: barTheme,
@@ -480,39 +572,64 @@ BTN=$(osascript - "CPU: ${CPU}\n\(freeRamLbl): ${MEM}\n\(battLbl): ${BATT}\nIP: 
             clockFormat: clockFormat,
             appLanguage: appLanguage
         )
-        if let data = try? JSONEncoder().encode(cfg) {
-            try? data.write(to: configURL)
+    }
+
+    @discardableResult
+    func saveConfigImmediate() -> Bool {
+        guard !applying, !files.blocked else { return false }
+        saveWorkItem?.cancel()
+        saveWorkItem = nil
+        do {
+            try files.save(snapshot())
+            dirty = false
+            persistenceError = nil
+            return true
+        } catch {
+            dirty = true
+            reportPersistenceError(error)
+            return false
         }
     }
 
+    @discardableResult
+    func flushPendingChanges() -> Bool {
+        !dirty || saveConfigImmediate()
+    }
+
     func scheduleSave() {
+        guard !applying, !files.blocked else { return }
+        dirty = true
         saveWorkItem?.cancel()
         let item = DispatchWorkItem { [weak self] in
-            Task { @MainActor in self?.saveConfigImmediate() }
+            MainActor.assumeIsolated { _ = self?.flushPendingChanges() }
         }
         saveWorkItem = item
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.2, execute: item)
     }
 
     func syncLiveBar(forceRePresent: Bool = false) {
-        scheduleSave()
         LiveTouchBarEngine.shared.sync(from: self, forceRePresent: forceRePresent)
         statusMessage = liveBarEnabled
             ? L10n.t("Touch Bar live · Profile “\(activeProfile?.name ?? "")” (\(barTheme.localizedName))", "Touch Bar activa · Perfil «\(activeProfile?.name ?? "")» (\(barTheme.localizedName))")
             : L10n.t("Custom Touch Bar paused (using macOS default)", "Barra personalizada en pausa (usando Touch Bar de macOS)")
     }
 
-    func executeButton(_ item: StudioButtonItem) {
+    func executeButton(_ id: UUID) {
+        guard let item = currentButtons.first(where: { $0.id == id }) else { return }
+        if let action = ReviewableAction(item, profile: activeProfile?.name ?? "") {
+            runReviewedAction(action)
+            return
+        }
         statusMessage = L10n.t("Executed: “\(item.title)”", "Ejecutado: «\(item.title)»")
 
         // Built-in zero-permission screen lock
-        if item.script.trimmingCharacters(in: .whitespacesAndNewlines) == "#builtin:lock" || item.title.lowercased().contains("bloquear") {
+        if item.kind == .customScript && item.script == "#builtin:lock" {
             SystemTouchBarBridge.lockScreenNow()
             return
         }
 
         // Built-in 1-tap universal Spanish+English autocorrect (works in Electron/Antigravity/Chrome)
-        if item.script.trimmingCharacters(in: .whitespacesAndNewlines) == "#builtin:autocorrect" {
+        if item.kind == .customScript && item.script == "#builtin:autocorrect" {
             if !AXIsProcessTrusted() {
                 statusMessage = L10n.t("Accessibility permission required — enable it in System", "Falta permiso de Accesibilidad — actívalo en la pestaña Sistema")
                 openAccessibilitySettings()
@@ -525,15 +642,8 @@ BTN=$(osascript - "CPU: ${CPU}\n\(freeRamLbl): ${MEM}\n\(battLbl): ${BATT}\nIP: 
         }
 
         // Built-in local IP copy with native TouchBar Studio notification
-        if item.script.trimmingCharacters(in: .whitespacesAndNewlines) == "#builtin:copyip"
-            || (item.script.contains("ipconfig getifaddr en0") && item.script.contains("pbcopy")) {
+        if item.kind == .customScript && item.script == "#builtin:copyip" {
             copyLocalIPWithNotification()
-            return
-        }
-
-        // Built-in zero-permission Screenshot app launch
-        if item.script.contains("open -a Screenshot") {
-            NSWorkspace.shared.openApplication(at: URL(fileURLWithPath: "/System/Applications/Utilities/Screenshot.app"), configuration: NSWorkspace.OpenConfiguration(), completionHandler: nil)
             return
         }
 
@@ -577,16 +687,11 @@ BTN=$(osascript - "CPU: ${CPU}\n\(freeRamLbl): ${MEM}\n\(battLbl): ${BATT}\nIP: 
             var u = item.targetValue.trimmingCharacters(in: .whitespacesAndNewlines)
             if !u.isEmpty {
                 if !u.contains("://") { u = "https://" + u }
-                if let url = URL(string: u) { NSWorkspace.shared.open(url); return }
+                if let url = URL(string: u), ["http", "https"].contains(url.scheme?.lowercased() ?? "") { NSWorkspace.shared.open(url); return }
             }
         default: break
         }
-        var copy = item
-        if copy.kind != .customScript { copy.rebuildScriptFromShortcut() }
-        let script = copy.script
-        DispatchQueue.global(qos: .userInitiated).async {
-            let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/zsh"); p.arguments = ["-c", script]; try? p.run()
-        }
+        statusMessage = L10n.t("Action unavailable", "Acción no disponible")
     }
 
     func addAppButton(appName: String, compact: Bool = true) {
@@ -960,38 +1065,58 @@ BTN=$(osascript - "CPU: ${CPU}\n\(freeRamLbl): ${MEM}\n\(battLbl): ${BATT}\nIP: 
         LiveTouchBarEngine.shared.refreshWidgetsUI(store: self)
     }
 
-    func pollClipboardIfNeeded() {
-        guard miniApps.clipboardHistoryEnabled else { return }
-        let pb = NSPasteboard.general
-        if pb.changeCount == lastObservedPasteboardCount && !clipboardHistory.isEmpty { return }
-        lastObservedPasteboardCount = pb.changeCount
-        guard let str = pb.string(forType: .string) else { return }
-        let trimmed = str.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed.count <= 4000 else { return }
-        clipboardHistory.removeAll { $0.text == str }
-        clipboardHistory.insert(ClipboardEntry(text: str), at: 0)
-        if clipboardHistory.count > 16 { clipboardHistory.removeLast() }
+    private func configureClipboard() {
+        let enabled = preferences.bool(forKey: ClipboardHistory.consentKey)
+        clipboard.configure(enabled, change: enabled ? NSPasteboard.general.changeCount : 0)
     }
 
-    func copyClipboardEntry(_ text: String, andPaste: Bool) {
+    func setClipboardConsent(_ enabled: Bool) {
+        showClipboardChoice = false
+        preferences.removeObject(forKey: "clipboard.pendingChoice")
+        preferences.set(enabled, forKey: ClipboardHistory.consentKey)
+        pendingPaste?.cancel()
+        configureClipboard()
+        LiveTouchBarEngine.shared.closeClipboard()
+    }
+
+    func pollClipboardIfNeeded() {
+        guard clipboard.enabled else { return }
+        let pb = NSPasteboard.general
+        let count = pb.changeCount
+        guard clipboard.hasChange(count) else { return }
+        let skip = AutocorrectHelper.isBusy || AutocorrectHelper.lastInternalChange == count
+        clipboard.poll(change: count, skip: skip, types: {
+            pb.types?.map(\.rawValue) ?? []
+        }, read: {
+            let string = pb.string(forType: .string)
+            return pb.changeCount == count ? string : nil
+        })
+    }
+
+    func copyClipboardEntry(_ id: UUID, andPaste: Bool) {
+        guard clipboard.enabled, let entry = clipboardHistory.first(where: { $0.id == id }) else { return }
+        pendingPaste?.cancel()
         let pb = NSPasteboard.general
         pb.clearContents()
-        pb.setString(text, forType: .string)
-        lastObservedPasteboardCount = pb.changeCount
-        clipboardHistory.removeAll { $0.text == text }
-        clipboardHistory.insert(ClipboardEntry(text: text), at: 0)
+        guard pb.setString(entry.text, forType: .string) else { return }
+        let count = pb.changeCount
+        pollClipboardIfNeeded()
+        statusMessage = L10n.t("Copied to clipboard", "Copiado al portapapeles")
         if andPaste && AXIsProcessTrusted() {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) {
-                _ = WindowSnapHelper.postHotkey(key: "v", cmd: true, shift: false, opt: false, ctrl: false)
+            pendingPaste = Task { @MainActor [weak self] in
+                try? await Task.sleep(nanoseconds: 60_000_000)
+                guard !Task.isCancelled, let self, self.clipboard.enabled, pb.changeCount == count else { return }
+                if WindowSnapHelper.postHotkey(key: "v", cmd: true, shift: false, opt: false, ctrl: false) {
+                    self.statusMessage = L10n.t("Pasted from history", "Pegado desde el historial")
+                }
             }
-            statusMessage = L10n.t("Pasted from clipboard history", "Pegado desde el historial del portapapeles")
-        } else {
-            statusMessage = L10n.t("Copied to clipboard", "Copiado al portapapeles")
         }
     }
 
     func clearClipboardHistory() {
-        clipboardHistory.removeAll()
+        pendingPaste?.cancel()
+        clipboard.clear(change: NSPasteboard.general.changeCount)
+        LiveTouchBarEngine.shared.closeClipboard()
         statusMessage = L10n.t("Clipboard history cleared", "Historial del portapapeles limpiado")
     }
 

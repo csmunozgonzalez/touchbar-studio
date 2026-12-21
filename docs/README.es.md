@@ -28,7 +28,7 @@
   </p>
 
   <p>
-    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Descargar v1.1.2</strong></a>
+    <a href="https://github.com/csmunozgonzalez/touchbar-studio/releases/latest"><strong>⬇ Descargar última versión publicada</strong></a>
     ·
     <a href="#demo">Demo</a>
     ·
@@ -63,6 +63,15 @@ https://github.com/user-attachments/assets/96c29b33-d29a-486b-992f-4ec842cce72e
 | **Bilingüe (EN / ES)** | Detecta automáticamente el idioma de macOS e incluye selector instantáneo **English / Español** en la barra superior sin reiniciar la app. |
 
 ---
+
+## Actualizar a la versión 1.1.2
+
+- En **Sistema → Revisar acciones** puedes autorizar los scripts y atajos de macOS, incluidos los existentes. Editar el contenido, duplicar la acción o importar un JSON exige una nueva revisión. Para ejecutar una acción autorizada, vuelve a pulsarla.
+- Activa **Mini-Apps → Portapapeles → Guardar copias** para conservar nuevas copias de texto en memoria. Limpiar el historial conserva el portapapeles del sistema. Algunas aplicaciones no marcan los datos sensibles.
+- En **Sistema → Restaurar respaldo** puedes revisar la configuración anterior. Si falla la carga, se pausa el guardado para conservar el original. Revisa las rutas, los scripts y las tareas antes de compartir un JSON.
+- El botón del micrófono comprueba la entrada predeterminada después del cambio. El cero rojo indica ganancia cero, el micrófono tachado indica silencio del dispositivo y la interrogación indica estado desconocido. Otras aplicaciones pueden usar otra entrada.
+
+Ejecuta `swift test` antes de empaquetar. Las pruebas usan perfiles temporales, entradas de audio simuladas y texto ficticio.
 
 ## Requisitos
 

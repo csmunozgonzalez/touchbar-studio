@@ -19,6 +19,9 @@ jobs:
       - name: Show Swift version
         run: swiftc --version
 
+      - name: Run regression tests
+        run: swift test
+
       - name: Build and package TouchBar Studio (Universal)
         run: |
           chmod +x scripts/build.sh

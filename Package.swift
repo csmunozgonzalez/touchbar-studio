@@ -25,6 +25,7 @@ let package = Package(
                 .linkedFramework("ApplicationServices"),
                 .linkedFramework("UserNotifications")
             ]
-        )
+        ),
+        .testTarget(name: "TouchBarStudioTests", dependencies: ["TouchBarStudio"])
     ]
 )

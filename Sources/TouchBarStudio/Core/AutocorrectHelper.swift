@@ -8,7 +8,12 @@ import ApplicationServices
 
 @MainActor
 enum AutocorrectHelper {
-    private static var isBusy = false
+    private(set) static var lastInternalChange: Int?
+    private(set) static var isBusy = false {
+        didSet {
+            if !isBusy { lastInternalChange = NSPasteboard.general.changeCount }
+        }
+    }
 
     static func runOnFocusedField(onStatus: @escaping (String) -> Void) {
         guard !isBusy else { return }

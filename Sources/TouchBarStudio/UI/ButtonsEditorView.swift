@@ -144,7 +144,7 @@ struct ButtonsEditorView: View {
                                 set: { binding.enabled.wrappedValue = $0; store.syncLiveBar() }
                             )).toggleStyle(.switch).controlSize(.small)
 
-                            Button { store.executeButton(binding.wrappedValue) } label: { Label(L10n.t("Test", "Probar"), systemImage: "play.fill") }
+                            Button { store.executeButton(binding.wrappedValue.id) } label: { Label(L10n.t("Test", "Probar"), systemImage: "play.fill") }
                                 .buttonStyle(.bordered).controlSize(.small)
                         }
 
@@ -186,6 +186,10 @@ struct ButtonsEditorView: View {
                                 Spacer()
                             }
                             ShortcutConfigEditor(store: store, binding: binding)
+                            if store.requiresReview(ReviewableAction(binding.wrappedValue, profile: store.activeProfile?.name ?? "")) {
+                                Button(L10n.t("Blocked · Review actions", "Bloqueada · Revisar acciones")) { store.reviewActions() }
+                                    .controlSize(.small)
+                            }
                         }
                         .padding(9).background(Color.secondary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
 

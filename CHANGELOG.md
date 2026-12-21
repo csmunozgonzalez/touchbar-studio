@@ -2,6 +2,19 @@
 
 All notable changes to **TouchBar Studio** are documented in this file following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.2.0] - 2026-12-20
+
+### Added & Improved
+- **Atomic Configuration Persistence & Safe Migration (`ConfigurationStore`):** Preserves previous configuration during migrations, invalid reads, and recovery; writes atomically and flushes pending edits cleanly on app exit.
+- **Script & Shortcut Security Review (`ImportReview` & `ActionExecutor`):** Reviews profile scripts, pinned scripts, and macOS shortcuts before execution; keeps authorizations local and automatically invalidates them on JSON import or script edits.
+- **CoreAudio Microphone Controller (`MicrophoneController`):** Verifies the default macOS input device via CoreAudio before confirming mute or gain changes and restores previous per-device gain during the session.
+- **Privacy-First Clipboard History (`ClipboardHistory`):** Local opt-in for clipboard history, keeping cleared entries out until a new copy happens.
+- **Automated Regression Suite:** Added `Tests/TouchBarStudioTests/` (`ConfigurationTests`, `DeviceTests`) and enabled `swift test` in GitHub Actions CI.
+
+### Upgrade notes
+- Open **System → Review actions** to approve existing scripts and shortcuts. Clipboard history stays off until enabled locally.
+- The Universal ZIP supports both Apple Silicon and Intel Macs on macOS 14+.
+
 ## [1.1.2] - 2026-12-12
 
 ### Fixed
