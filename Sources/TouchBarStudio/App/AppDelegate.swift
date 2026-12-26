@@ -36,6 +36,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 Task { @MainActor in self?.store.syncLiveBar(forceRePresent: true) }
             }
         }
+        // Lightweight throttled check against GitHub Releases (at most once every 12h)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4.0) { [weak self] in
+            Task { @MainActor in self?.store.checkForUpdates(userInitiated: false) }
+        }
+        // The app stays open for days: look again while running (the 12h limit still applies)
+        Timer.scheduledTimer(withTimeInterval: 6 * 60 * 60, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.store.checkForUpdates(userInitiated: false) }
+        }
     }
 
     private func setupWakeAndUnlockObservers() {
@@ -97,6 +105,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(NSMenuItem(title: L10n.t("Open TouchBar Studio Editor", "Abrir editor TouchBar Studio"), action: #selector(openEditorWindow), keyEquivalent: "o"))
         menu.addItem(NSMenuItem(title: L10n.t("Switch to Next Profile", "Cambiar al siguiente perfil"), action: #selector(nextProfile), keyEquivalent: "p"))
         menu.addItem(NSMenuItem(title: L10n.t("Enable / Pause Touch Bar", "Activar / Pausar Touch Bar"), action: #selector(toggleBar), keyEquivalent: "t"))
+        menu.addItem(NSMenuItem(title: L10n.t("Check for Updates…", "Buscar actualizaciones…"), action: #selector(checkUpdatesFromMenu), keyEquivalent: "u"))
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: L10n.t("Quit TouchBar Studio", "Salir de TouchBar Studio"), action: #selector(quitApp), keyEquivalent: "q"))
         statusItem?.menu = menu
@@ -134,6 +143,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func toggleBar() {
         store.liveBarEnabled.toggle()
         store.syncLiveBar(forceRePresent: true)
+    }
+
+    @objc private func checkUpdatesFromMenu() {
+        openEditorWindow()
+        store.selectedTab = 3
+        store.checkForUpdates(userInitiated: true)
     }
 
     @objc private func quitApp() {

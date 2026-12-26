@@ -4,6 +4,8 @@
 
 TouchBar Studio consulta `wttr.in` al iniciar y cada 20 minutos mientras funciona el temporizador de la barra, incluso si el widget de clima está oculto. La petición puede incluir la ciudad configurada. Las acciones que autorices también pueden acceder a la red.
 
+Para avisarte de versiones nuevas, consulta la página pública de versiones del proyecto en GitHub al iniciar y mientras está abierta, como máximo cada 12 horas. GitHub ve tu dirección IP, como en cualquier visita. La app solo envía su número de versión y nunca descarga ni instala nada por su cuenta.
+
 - La app usa **Accesibilidad** para gestionar ventanas, enviar atajos, corregir texto y pegar desde el historial. El control de audio consulta la entrada predeterminada mediante CoreAudio.
 - Los perfiles están en `~/Library/Application Support/TouchBarStudio/config.json`. El respaldo anterior termina en `.bak`, la copia previa a migrar en `.pre-1.1.2` y los originales recuperados en `.preserved-UUID`. Estos archivos pueden contener scripts, rutas y tareas en texto claro. Evita guardar credenciales en ellos.
 - Las autorizaciones de scripts y atajos se guardan en preferencias locales mediante huellas SHA-256. La importación genera un identificador nuevo y descarta permisos anteriores. Revisa el contenido completo y el atajo local al que hace referencia. Los comandos autorizados se ejecutan con los permisos de tu cuenta. Abre únicamente configuraciones de confianza, pues también pueden incluir enlaces, aplicaciones, archivos y atajos de teclado.

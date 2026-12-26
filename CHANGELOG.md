@@ -2,6 +2,19 @@
 
 All notable changes to **TouchBar Studio** are documented in this file following [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-26
+
+### Added
+- **Update notice (`UpdateChecker`):** checks the public GitHub release page at most every 12 hours, plus a manual **Check Updates** action in **System** and the menu bar. Nothing is downloaded or installed automatically.
+- The GNU GPLv3 text is now included inside `TouchBar Studio.app`.
+- `UpdateCheckerTests`.
+
+### Changed
+- **Refreshed editor look:** soft aurora background for light and dark mode, new icon tiles for idle animation and mini-apps, clearer cards and gradient controls. The app icon and your configuration stay the same.
+- **Release signing:** public ZIP files are no longer signed with a personal *Apple Development* certificate. macOS will ask for the Accessibility permission again after updating.
+- Tab names in the editor stay on one line at the default window size.
+- Updated the upgrade and first-launch instructions for macOS 15 and later.
+
 ## [1.2.0] - 2026-12-20
 
 ### Added & Improved

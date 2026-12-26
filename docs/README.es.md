@@ -64,7 +64,12 @@ https://github.com/user-attachments/assets/96c29b33-d29a-486b-992f-4ec842cce72e
 
 ---
 
-## Actualizar a la versión 1.1.2
+## Actualizar a la versión 1.2.1
+
+- **Vuelve a permitir Accesibilidad:** la descarga pública ya no se firma con un certificado personal de desarrollo, así que macOS la trata como una app nueva. En *Configuración del Sistema → Privacidad y seguridad → Accesibilidad*, quita **TouchBar Studio** y agrégala de nuevo.
+- La app avisa cuando hay una versión nueva. Consulta la página pública de versiones en GitHub como máximo cada 12 horas y nunca instala nada por su cuenta.
+
+Si vienes de la 1.1.1 o anterior:
 
 - En **Sistema → Revisar acciones** puedes autorizar los scripts y atajos de macOS, incluidos los existentes. Editar el contenido, duplicar la acción o importar un JSON exige una nueva revisión. Para ejecutar una acción autorizada, vuelve a pulsarla.
 - Activa **Mini-Apps → Portapapeles → Guardar copias** para conservar nuevas copias de texto en memoria. Limpiar el historial conserva el portapapeles del sistema. Algunas aplicaciones no marcan los datos sensibles.
@@ -85,7 +90,7 @@ Ejecuta `swift test` antes de empaquetar. Las pruebas usan perfiles temporales, 
 
 1. Descarga el `.zip` más reciente en **[Releases](https://github.com/csmunozgonzalez/touchbar-studio/releases/latest)**.
 2. Descomprime y mueve **`TouchBar Studio.app`** a `/Applications`.
-3. La primera vez, haz clic derecho → **Abrir** (o autorízala en *Configuración del Sistema → Privacidad y seguridad*).
+3. Apple no ha notarizado la app, así que macOS bloquea el primer arranque. En macOS 14, haz clic derecho → **Abrir**. En macOS 15 o posterior, intenta abrirla una vez y luego elige **Abrir igualmente** en *Configuración del Sistema → Privacidad y seguridad*.
 4. *(Opcional, recomendado)* Para **Gestión de Ventanas**, **Corregir ortografía**, **Atajos** y pegado rápido del **Portapapeles**, activa **TouchBar Studio** en:
    > *Configuración del Sistema → Privacidad y seguridad → Accesibilidad*
 

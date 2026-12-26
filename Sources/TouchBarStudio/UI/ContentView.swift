@@ -25,43 +25,32 @@ struct ContentView: View {
 
     var body: some View {
         ZStack {
-            // Subtle atmospheric studio canvas
-            LinearGradient(
-                colors: [
-                    Color(nsColor: .windowBackgroundColor),
-                    Color.accentColor.opacity(0.035),
-                    Color(nsColor: .windowBackgroundColor)
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-            .ignoresSafeArea()
+            // Soft aurora canvas for light and dark mode
+            StudioAuroraBackground()
 
             VStack(spacing: 11) {
                 // Integrated Glass Titlebar Chrome (respecting macOS traffic lights)
                 HStack(spacing: 12) {
                     Spacer().frame(width: 62)
 
-                    // Brand Mark
+                    // Brand mark: the app icon
                     HStack(spacing: 9) {
-                        ZStack {
-                            RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                .fill(
-                                    LinearGradient(
-                                        colors: [Color(red: 0.22, green: 0.72, blue: 1.0), Color(red: 0.24, green: 0.42, blue: 0.98)],
-                                        startPoint: .topLeading,
-                                        endPoint: .bottomTrailing
-                                    )
+                        Group {
+                            if let appIcon = NSApp.applicationIconImage {
+                                Image(nsImage: appIcon)
+                                    .resizable()
+                                    .interpolation(.high)
+                                    .aspectRatio(contentMode: .fit)
+                                    .frame(width: 34, height: 34)
+                                    .shadow(color: StudioBrand.indigo.opacity(0.35), radius: 6, y: 2)
+                            } else {
+                                StudioJewelIcon(
+                                    symbol: "slider.horizontal.below.rectangle",
+                                    topColor: StudioBrand.cyan,
+                                    bottomColor: StudioBrand.indigo,
+                                    size: 30
                                 )
-                                .frame(width: 30, height: 30)
-                                .overlay(
-                                    RoundedRectangle(cornerRadius: 9, style: .continuous)
-                                        .strokeBorder(Color.white.opacity(0.35), lineWidth: 0.75)
-                                )
-                                .shadow(color: Color.blue.opacity(0.30), radius: 5, y: 2)
-                            Image(systemName: "slider.horizontal.below.rectangle")
-                                .font(.system(size: 14, weight: .semibold))
-                                .foregroundStyle(.white)
+                            }
                         }
 
                         VStack(alignment: .leading, spacing: 0) {
@@ -69,19 +58,34 @@ struct ContentView: View {
                                 Text("TouchBar Studio")
                                     .font(.system(size: 14, weight: .bold))
                                     .tracking(-0.3)
-                                Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.1.2"))
+                                Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.2.1"))
                                     .font(.system(size: 9, weight: .bold, design: .monospaced))
-                                    .padding(.horizontal, 5).padding(.vertical, 1.5)
-                                    .background(Color.accentColor.opacity(0.14), in: Capsule())
-                                    .foregroundStyle(Color.accentColor)
+                                    .padding(.horizontal, 5.5).padding(.vertical, 1.5)
+                                    .background(StudioBrand.indigo.opacity(0.16), in: Capsule())
+                                    .foregroundStyle(StudioBrand.accentText)
                             }
-                            Text(L10n.t("Native Touch Bar control center", "Control nativo de tu Touch Bar"))
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundStyle(.secondary)
+                            // The update notice takes the place of the subtitle so the tabs keep their width
+                            if let update = store.availableUpdate {
+                                Button { store.openAvailableUpdate() } label: {
+                                    Label(L10n.t("Download v\(update.version)", "Descargar v\(update.version)"), systemImage: "arrow.down.circle.fill")
+                                        .font(.system(size: 10, weight: .bold))
+                                        .foregroundStyle(.white)
+                                        .padding(.horizontal, 7).padding(.vertical, 1.5)
+                                        .background(StudioBrand.update, in: Capsule())
+                                }
+                                .buttonStyle(PremiumPressStyle(scale: 0.94))
+                                .help(L10n.t("Download \(update.summary) on GitHub", "Descargar \(update.summary) en GitHub"))
+                            } else {
+                                Text(L10n.t("Native Touch Bar control center", "Control nativo de tu Touch Bar"))
+                                    .font(.system(size: 10, weight: .medium))
+                                    .foregroundStyle(.secondary)
+                            }
                         }
+                        .lineLimit(1)
                     }
+                    .fixedSize()
 
-                    Spacer()
+                    Spacer(minLength: 6)
 
                     // Custom Animated Glass Segmented Navigation
                     HStack(spacing: 3) {
@@ -93,13 +97,15 @@ struct ContentView: View {
                                 HStack(spacing: 5) {
                                     Image(systemName: sym).font(.system(size: 11, weight: .semibold))
                                     Text(title).font(.system(size: 11.5, weight: isSel ? .semibold : .medium))
+                                        .lineLimit(1).minimumScaleFactor(0.8)
                                 }
-                                .padding(.horizontal, 11).padding(.vertical, 6)
+                                .padding(.horizontal, 8).padding(.vertical, 6)
                                 .background {
                                     if isSel {
                                         Capsule()
-                                            .fill(Color.accentColor)
-                                            .shadow(color: Color.accentColor.opacity(0.32), radius: 5, y: 1.5)
+                                            .fill(StudioBrand.actionGradient)
+                                            .overlay(Capsule().strokeBorder(Color.white.opacity(0.32), lineWidth: 0.7))
+                                            .shadow(color: StudioBrand.indigo.opacity(0.42), radius: 6, y: 2)
                                     }
                                 }
                                 .foregroundStyle(isSel ? Color.white : Color.primary.opacity(0.78))
@@ -110,10 +116,11 @@ struct ContentView: View {
                     }
                     .padding(3)
                     .background(.regularMaterial, in: Capsule())
-                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.7))
+                    .overlay(Capsule().strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.75))
                     .animation(.spring(response: 0.28, dampingFraction: 1.0), value: store.selectedTab)
+                    .layoutPriority(1)
 
-                    Spacer()
+                    Spacer(minLength: 6)
 
                     // Compact Language Switcher Menu (Auto / English / Español)
                     Menu {
@@ -176,16 +183,14 @@ struct ContentView: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "arrow.clockwise").font(.system(size: 11, weight: .bold))
-                            Text(L10n.t("Refresh", "Refrescar")).font(.system(size: 11.5, weight: .semibold))
+                            Text(L10n.t("Refresh", "Refrescar")).lineLimit(1).fixedSize()
+                                .font(.system(size: 11.5, weight: .semibold))
                         }
                         .padding(.horizontal, 12).padding(.vertical, 6)
                         .foregroundStyle(.white)
-                        .background(
-                            LinearGradient(colors: [Color.accentColor, Color.accentColor.opacity(0.82)], startPoint: .top, endPoint: .bottom),
-                            in: Capsule()
-                        )
-                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.24), lineWidth: 0.7))
-                        .shadow(color: Color.accentColor.opacity(0.28), radius: 5, y: 2)
+                        .background(StudioBrand.actionGradient, in: Capsule())
+                        .overlay(Capsule().strokeBorder(Color.white.opacity(0.30), lineWidth: 0.75))
+                        .shadow(color: StudioBrand.indigo.opacity(0.38), radius: 6, y: 2)
                     }
                     .buttonStyle(PremiumPressStyle())
                 }

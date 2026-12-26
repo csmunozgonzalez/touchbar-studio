@@ -85,7 +85,7 @@ struct LiveTouchBarPreviewBar: View {
                         }
                         .padding(.horizontal, 9).padding(.vertical, 4)
                         .background((store.isPreviewingIdle ? Color.orange : Color.purple).opacity(0.16), in: Capsule())
-                        .foregroundStyle(store.isPreviewingIdle ? Color.orange : Color.purple)
+                        .foregroundStyle(store.isPreviewingIdle ? Color.orange : StudioBrand.accentText)
                     }
                     .buttonStyle(PremiumPressStyle())
 

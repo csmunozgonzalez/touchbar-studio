@@ -68,7 +68,12 @@ Most MacBook Pro Touch Bars sit dimmed or stuck showing default function keys. T
 
 ---
 
-## Upgrading to 1.1.2
+## Upgrading to 1.2.1
+
+- **Allow Accessibility again:** the public download is no longer signed with a personal development certificate, so macOS treats it as a new app. In *System Settings → Privacy & Security → Accessibility*, remove **TouchBar Studio** and add it again.
+- The app now tells you when a new version is published. It reads this project's public GitHub release page at most every 12 hours and never installs anything by itself.
+
+Coming from 1.1.1 or earlier:
 
 - Use **System → Review actions** to approve scripts and macOS shortcuts, including existing ones. Edits, duplication and imports require a fresh review. Approving an action does not run it. Tap it again to execute it.
 - **Mini-Apps → Clipboard → Save history** is opt-in. Only new plain-text copies enter the in-memory history. Clearing it leaves the system clipboard alone. Some apps do not mark sensitive content.
@@ -89,7 +94,7 @@ Run `swift test` before packaging. The tests use temporary profiles, simulated i
 
 1. Download the latest `.zip` from **[Releases](https://github.com/csmunozgonzalez/touchbar-studio/releases/latest)**.
 2. Unzip and move **`TouchBar Studio.app`** to `/Applications`.
-3. On first launch, right-click → **Open** (or allow it in *System Settings → Privacy & Security*).
+3. The app is not notarized by Apple, so macOS blocks the first launch. On macOS 14, right-click → **Open**. On macOS 15 or later, try to open it once and then choose **Open Anyway** in *System Settings → Privacy & Security*.
 4. *(Optional, recommended)* For **Window Snapping**, **Autocorrect**, **Hotkeys**, and **Clipboard paste**, enable **TouchBar Studio** in:
    > *System Settings → Privacy & Security → Accessibility*
 

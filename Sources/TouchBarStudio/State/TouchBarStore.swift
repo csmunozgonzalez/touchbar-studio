@@ -70,6 +70,11 @@ final class TouchBarStore: ObservableObject {
     @Published var selectedTab: Int = 0
     @Published var statusMessage: String = L10n.t("TouchBar Studio ready", "TouchBar Studio listo")
 
+    // Lightweight Native GitHub Update Checker State
+    @Published var availableUpdate: AppUpdateInfo? = nil
+    @Published var isCheckingUpdates: Bool = false
+    @Published var lastUpdateStatusText: String? = nil
+
     var onLanguageChanged: (() -> Void)?
 
     @Published var installedApps: [String] = []
@@ -1276,6 +1281,50 @@ BTN=$(osascript - "CPU: ${CPU}\n\(freeRamLbl): ${MEM}\n\(battLbl): ${BATT}\nIP: 
         }
 
         return needsBarRefresh
+    }
+
+    // MARK: - Lightweight Native GitHub Update Checker
+
+    func checkForUpdates(userInitiated: Bool) {
+        if isCheckingUpdates { return }
+        if !userInitiated && !UpdateChecker.shouldRunAutomaticCheck(preferences: preferences) {
+            return
+        }
+        isCheckingUpdates = true
+        if userInitiated {
+            lastUpdateStatusText = L10n.t("Checking GitHub Releases…", "Consultando GitHub Releases…")
+        }
+        let current = UpdateChecker.currentAppVersion()
+        Task { @MainActor [weak self] in
+            let result = await UpdateChecker.fetchLatestRelease(currentVersion: current)
+            guard let self else { return }
+            self.isCheckingUpdates = false
+            switch result {
+            case .updateAvailable(let info):
+                UpdateChecker.recordCheckTimestamp(preferences: self.preferences)
+                self.availableUpdate = info
+                let msg = L10n.t("Update available: v\(info.version)", "Nueva versión disponible: v\(info.version)")
+                self.lastUpdateStatusText = msg
+                self.statusMessage = msg
+            case .upToDate(let currentVer):
+                UpdateChecker.recordCheckTimestamp(preferences: self.preferences)
+                self.availableUpdate = nil
+                let msg = L10n.t("Up to date (v\(currentVer))", "Actualizado (v\(currentVer))")
+                self.lastUpdateStatusText = msg
+                if userInitiated { self.statusMessage = msg }
+            case .failed:
+                if userInitiated {
+                    let msg = L10n.t("Could not reach GitHub Releases", "No se pudo consultar GitHub Releases")
+                    self.lastUpdateStatusText = msg
+                    self.statusMessage = msg
+                }
+            }
+        }
+    }
+
+    func openAvailableUpdate() {
+        let target = availableUpdate?.releaseURL ?? UpdateChecker.releasesPageURL
+        NSWorkspace.shared.open(target)
     }
 
     private func copyLocalIPWithNotification() {

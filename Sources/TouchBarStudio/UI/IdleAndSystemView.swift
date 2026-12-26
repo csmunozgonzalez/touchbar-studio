@@ -20,11 +20,14 @@ struct IdleAndSystemView: View {
                 StudioCard(cornerRadius: 14, padding: 13, accentTint: store.idleConfig.enabled ? .purple : nil) {
                     VStack(alignment: .leading, spacing: 9) {
                         HStack {
-                            HStack(spacing: 7) {
-                                ZStack {
-                                    RoundedRectangle(cornerRadius: 7, style: .continuous).fill(Color.purple.opacity(0.16)).frame(width: 24, height: 24)
-                                    Image(systemName: "sparkles").font(.system(size: 11.5, weight: .semibold)).foregroundStyle(.purple)
-                                }
+                            HStack(spacing: 8) {
+                                StudioJewelIcon(
+                                    symbol: "sparkles",
+                                    topColor: Color(red: 0.84, green: 0.44, blue: 1.00),
+                                    bottomColor: Color(red: 0.50, green: 0.22, blue: 0.94),
+                                    size: 27,
+                                    active: store.idleConfig.enabled
+                                )
                                 Text(L10n.t("Touch Bar Idle Animation", "Animación de reposo en Touch Bar")).font(.system(size: 13, weight: .semibold))
                             }
                             Spacer()
@@ -71,9 +74,17 @@ struct IdleAndSystemView: View {
                                     Label(st.localizedName, systemImage: st.sfSymbol)
                                         .font(.system(size: 11, weight: isSel ? .semibold : .medium))
                                         .padding(.horizontal, 9).padding(.vertical, 4.5)
-                                        .background(isSel ? Color.accentColor : Color.primary.opacity(0.06), in: Capsule())
+                                        .background {
+                                            if isSel {
+                                                Capsule()
+                                                    .fill(StudioBrand.actionGradient)
+                                                    .overlay(Capsule().strokeBorder(Color.white.opacity(0.28), lineWidth: 0.6))
+                                                    .shadow(color: StudioBrand.indigo.opacity(0.36), radius: 5, y: 1.5)
+                                            } else {
+                                                Capsule().fill(Color.primary.opacity(0.06))
+                                            }
+                                        }
                                         .foregroundStyle(isSel ? .white : .primary)
-                                        .shadow(color: isSel ? Color.accentColor.opacity(0.28) : .clear, radius: 4, y: 1)
                                 }
                                 .buttonStyle(PremiumPressStyle(scale: 0.95))
                             }
@@ -187,6 +198,20 @@ struct IdleAndSystemView: View {
                             HStack(spacing: 8) {
                                 Button { store.exportConfigJSON() } label: { Label(L10n.t("Export JSON", "Exportar JSON"), systemImage: "square.and.arrow.up") }.buttonStyle(.bordered).controlSize(.small)
                                 Button { store.importConfigJSON() } label: { Label(L10n.t("Import JSON", "Importar JSON"), systemImage: "square.and.arrow.down") }.buttonStyle(.bordered).controlSize(.small)
+                                if let update = store.availableUpdate {
+                                    Button { store.openAvailableUpdate() } label: {
+                                        Label(L10n.t("Download v\(update.version)", "Descargar v\(update.version)"), systemImage: "arrow.down.circle.fill")
+                                    }
+                                    .buttonStyle(.borderedProminent).tint(StudioBrand.update).controlSize(.small)
+                                } else {
+                                    Button { store.checkForUpdates(userInitiated: true) } label: {
+                                        Label(store.isCheckingUpdates ? L10n.t("Checking…", "Buscando…") : L10n.t("Check Updates", "Actualizaciones"), systemImage: "arrow.triangle.2.circlepath")
+                                    }
+                                    .buttonStyle(.bordered).controlSize(.small).disabled(store.isCheckingUpdates)
+                                }
+                            }
+                            if let updateMsg = store.lastUpdateStatusText {
+                                Text(updateMsg).font(.caption2.weight(.medium)).foregroundStyle(.secondary)
                             }
                             HStack {
                                 Button(L10n.t("Review actions", "Revisar acciones")) { store.reviewActions() }

@@ -256,17 +256,27 @@ struct MiniAppsView: View {
         @ViewBuilder content: () -> Content
     ) -> some View {
         let onBar = store.isRightWidgetEnabled(kind)
-        StudioCard(cornerRadius: 14, padding: 13, accentTint: onBar ? tint : nil) {
+        let jewelPair: (Color, Color) = {
+            switch kind {
+            case .pomodoro:  return (Color(red: 1.00, green: 0.44, blue: 0.56), Color(red: 0.90, green: 0.16, blue: 0.36))
+            case .caffeine:  return (Color(red: 1.00, green: 0.78, blue: 0.32), Color(red: 0.96, green: 0.48, blue: 0.12))
+            case .stopwatch: return (Color(red: 0.34, green: 0.78, blue: 1.00), Color(red: 0.14, green: 0.44, blue: 0.98))
+            case .weather:   return (Color(red: 0.28, green: 0.88, blue: 1.00), Color(red: 0.08, green: 0.58, blue: 0.92))
+            case .todo:      return (Color(red: 0.28, green: 0.92, blue: 0.68), Color(red: 0.08, green: 0.68, blue: 0.46))
+            case .clipboard: return (Color(red: 0.78, green: 0.52, blue: 1.00), Color(red: 0.48, green: 0.24, blue: 0.94))
+            default:         return (tint.opacity(0.9), tint)
+            }
+        }()
+        StudioCard(cornerRadius: 15, padding: 13, accentTint: onBar ? jewelPair.1 : nil) {
             VStack(alignment: .leading, spacing: 9) {
-                HStack(spacing: 8) {
-                    ZStack {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(tint.opacity(onBar ? 0.20 : 0.10))
-                            .frame(width: 26, height: 26)
-                        Image(systemName: symbol)
-                            .font(.system(size: 12.5, weight: .semibold))
-                            .foregroundStyle(tint)
-                    }
+                HStack(spacing: 9) {
+                    StudioJewelIcon(
+                        symbol: symbol,
+                        topColor: jewelPair.0,
+                        bottomColor: jewelPair.1,
+                        size: 28,
+                        active: onBar
+                    )
                     Text(title)
                         .font(.system(size: 13, weight: .semibold))
                         .tracking(-0.15)
